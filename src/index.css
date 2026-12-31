@@ -36,6 +36,27 @@ body,
   overflow-x: clip;
 }
 
+/* Safari before version 16 does not know clip. */
+@supports not (overflow-x: clip) {
+  body {
+    overflow-x: hidden;
+  }
+}
+
+/* No zoom on a quick double tap; pinch to zoom still works. */
+html {
+  touch-action: manipulation;
+}
+
+/* iPhones zoom in, and stay zoomed, when a field's text is under 16px. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 body {
   margin: 0;
   background: var(--bg-page);

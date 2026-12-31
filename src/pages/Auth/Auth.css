@@ -133,7 +133,7 @@
   border-radius: 20px;
   padding: 15px 16px;
   background: rgba(255, 255, 255, 0.88);
-  font-size: 0.96rem;
+  font-size: 1rem;
   color: #231711;
   transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
