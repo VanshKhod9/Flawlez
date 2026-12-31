@@ -674,19 +674,33 @@
   }
 
   .ritual-strip {
-    width: 100%;
-    height: 420px;
-    padding: 0 18px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding: 18px;
-    scrollbar-width: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: calc(100% - 36px);
+    height: auto;
   }
 
-  .ritual-strip .ritual-step,
-  .ritual-strip .ritual-step:hover {
-    flex: 0 0 78%;
-    scroll-snap-align: start;
+  .ritual-step {
+    aspect-ratio: 3 / 4;
+    border-radius: 20px;
+  }
+
+  .ritual-step figcaption {
+    inset: auto 14px 14px;
+  }
+
+  .ritual-step strong {
+    font-size: 1.35rem;
+  }
+
+  .ritual-step span {
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 14px;
   }
 
   .quiz-band {
@@ -719,15 +733,53 @@
 
 @media (max-width: 560px) {
   .catalog-filters {
-    flex-wrap: nowrap;
-    width: calc(100% + 36px);
-    margin: 0 -18px;
-    padding: 2px 18px;
-    overflow-x: auto;
-    scrollbar-width: none;
+    gap: 8px;
   }
 
   .catalog-filters button {
-    flex: none;
+    padding: 8px 14px;
+    font-size: 0.82rem;
+  }
+
+  .product-card {
+    gap: 12px;
+  }
+
+  .product-image-wrap {
+    aspect-ratio: 4 / 5;
+    border-radius: 20px;
+  }
+
+  .product-tag {
+    top: 10px;
+    left: 10px;
+    padding: 5px 8px;
+    font-size: 0.58rem;
+    letter-spacing: 0.08em;
+  }
+
+  .product-link {
+    font-size: 1.3rem;
+  }
+
+  .home-page .product-desc {
+    font-size: 0.68rem;
+    letter-spacing: 0.05em;
+    line-height: 1.5;
+  }
+
+  .home-page .product-price {
+    font-size: 1.05rem;
+  }
+
+  .add-btn {
+    min-height: 46px;
+    padding: 10px 8px;
+    font-size: 0.88rem;
+  }
+
+  .product-quantity-control {
+    min-height: 46px;
+    padding: 1px;
   }
 }

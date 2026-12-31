@@ -30,6 +30,12 @@ html {
   scroll-behavior: smooth;
 }
 
+/* clip, unlike hidden, keeps the sticky top bar working. */
+body,
+#root {
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   background: var(--bg-page);
