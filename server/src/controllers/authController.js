@@ -5,11 +5,16 @@ import { OAuth2Client } from "google-auth-library";
 import prisma from "../config/prisma.js";
 import {
   isAdminUsername,
+  isReservedUsername,
   issueAccessToken,
+  issueLoginTicket,
   normalizePhone,
+  passwordFingerprint,
   passwordMeetsRequirements,
   PASSWORD_REQUIREMENTS_MESSAGE,
+  verifyLoginTicket,
 } from "../utils/auth.js";
+import { cleanText } from "../utils/validation.js";
 
 const MSG91_SERVER_CONFIG_ERROR =
   "Server OTP verification is not configured. Add MSG91_AUTH_KEY on the backend.";
@@ -23,6 +28,14 @@ const DATABASE_SCHEMA_ERROR =
   "Database schema is out of date. Restart the backend or apply the latest Prisma schema changes.";
 const GOOGLE_SERVER_CONFIG_ERROR =
   "Google sign-in is not configured. Add GOOGLE_CLIENT_ID on the backend.";
+const OTP_PHONE_MISMATCH_ERROR = "This OTP was not issued for the phone number on the account.";
+const INVALID_LOGIN_MESSAGE = "Invalid username or password.";
+const USERNAME_PATTERN = /^[A-Za-z0-9._@+-]{3,60}$/;
+const PHONE_PATTERN = /^\+\d{10,15}$/;
+
+// Compared against when a username is unknown, so both cases take the same time.
+const UNKNOWN_USER_HASH = bcrypt.hashSync(randomBytes(16).toString("hex"), 10);
+
 const GOOGLE_VERIFY_ERROR = "Unable to verify your Google account. Please try again.";
 
 let googleClient;
@@ -39,7 +52,22 @@ const getGoogleClient = () => {
   return googleClient;
 };
 
-const verifyMsg91AccessToken = async (accessToken) => {
+// MSG91 does not document which response field holds the verified number, so every
+// value in the response is checked for it.
+const responseIncludesPhone = (value, phone) => {
+  if (typeof value === "string" || typeof value === "number") {
+    const text = String(value).trim();
+    return /^\+?[\d\s-]{10,20}$/.test(text) && normalizePhone(text) === phone;
+  }
+
+  if (value && typeof value === "object") {
+    return Object.values(value).some((item) => responseIncludesPhone(item, phone));
+  }
+
+  return false;
+};
+
+const verifyMsg91AccessToken = async (accessToken, expectedPhone) => {
   if (!process.env.MSG91_AUTH_KEY) {
     throw new Error(MSG91_SERVER_CONFIG_ERROR);
   }
@@ -79,11 +107,18 @@ const verifyMsg91AccessToken = async (accessToken) => {
     const description =
       data?.message || data?.error || data?.description || data?.errors?.[0]?.message || "";
 
-    throw new Error(description || MSG91_SERVER_VERIFY_ERROR);
+    console.error("MSG91 verification error:", response.status, description);
+    throw new Error(MSG91_SERVER_VERIFY_ERROR);
   }
 
   if (data.type !== "success") {
-    throw new Error(data?.message || data?.error || "OTP verification failed");
+    throw new Error("OTP verification failed");
+  }
+
+  // Without this, an OTP sent to any phone would unlock any account.
+  if (!expectedPhone || !responseIncludesPhone(data, expectedPhone)) {
+    console.error("MSG91 phone check failed. Response fields:", Object.keys(data).join(", "));
+    throw new Error(OTP_PHONE_MISMATCH_ERROR);
   }
 
   return data;
@@ -120,7 +155,7 @@ const getUniqueUsername = async (tx, baseUsername, currentUserId = null) => {
       where: { username: candidate },
     });
 
-    if (!existingUser || existingUser.id === currentUserId) {
+    if (!isReservedUsername(candidate) && (!existingUser || existingUser.id === currentUserId)) {
       return candidate;
     }
 
@@ -152,7 +187,12 @@ const verifyGoogleCredential = async (credential) => {
 };
 
 const getConflictMessage = (users, username, phone) => {
-  if (users.some((user) => user.username === username && user.isVerified)) {
+  if (
+    isReservedUsername(username) ||
+    users.some(
+      (user) => user.username.toLowerCase() === username.toLowerCase() && user.isVerified
+    )
+  ) {
     return "Username already exists.";
   }
 
@@ -166,6 +206,7 @@ const getConflictMessage = (users, username, phone) => {
 const getAuthErrorResponse = (error) => {
   if (
     error.message === "OTP verification failed" ||
+    error.message === OTP_PHONE_MISMATCH_ERROR ||
     error.name === "RegisterConflict" ||
     error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"
   ) {
@@ -207,8 +248,8 @@ const getAuthErrorResponse = (error) => {
 };
 
 export const register = async (req, res) => {
-  const { username, password, phone } = req.body;
-  const trimmedUsername = String(username || "").trim();
+  const { username, password, phone } = req.body || {};
+  const trimmedUsername = cleanText(username, 60);
   const normalizedPhone = normalizePhone(phone);
 
   if (!trimmedUsername || !password || !phone) {
@@ -217,7 +258,18 @@ export const register = async (req, res) => {
       .json({ message: "Username, password, and phone are required.", success: false });
   }
 
-  if (!passwordMeetsRequirements(password)) {
+  if (!USERNAME_PATTERN.test(trimmedUsername)) {
+    return res.status(400).json({
+      message: "Usernames need 3 or more letters, numbers, dots, dashes or underscores.",
+      success: false,
+    });
+  }
+
+  if (!PHONE_PATTERN.test(normalizedPhone)) {
+    return res.status(400).json({ message: "Enter a valid phone number.", success: false });
+  }
+
+  if (typeof password !== "string" || !passwordMeetsRequirements(password)) {
     return res.status(400).json({
       message: PASSWORD_REQUIREMENTS_MESSAGE,
       success: false,
@@ -227,7 +279,10 @@ export const register = async (req, res) => {
   try {
     const existingUsers = await prisma.user.findMany({
       where: {
-        OR: [{ username: trimmedUsername }, { phone: normalizedPhone }],
+        OR: [
+          { username: { equals: trimmedUsername, mode: "insensitive" } },
+          { phone: normalizedPhone },
+        ],
       },
       select: {
         id: true,
@@ -255,8 +310,8 @@ export const register = async (req, res) => {
 };
 
 export const completeRegister = async (req, res) => {
-  const { username, password, phone, accessToken } = req.body;
-  const trimmedUsername = String(username || "").trim();
+  const { username, password, phone, accessToken } = req.body || {};
+  const trimmedUsername = cleanText(username, 60);
   const normalizedPhone = normalizePhone(phone);
 
   if (!trimmedUsername || !password || !phone || !accessToken) {
@@ -266,7 +321,18 @@ export const completeRegister = async (req, res) => {
     });
   }
 
-  if (!passwordMeetsRequirements(password)) {
+  if (!USERNAME_PATTERN.test(trimmedUsername)) {
+    return res.status(400).json({
+      message: "Usernames need 3 or more letters, numbers, dots, dashes or underscores.",
+      success: false,
+    });
+  }
+
+  if (!PHONE_PATTERN.test(normalizedPhone)) {
+    return res.status(400).json({ message: "Enter a valid phone number.", success: false });
+  }
+
+  if (typeof password !== "string" || !passwordMeetsRequirements(password)) {
     return res.status(400).json({
       message: PASSWORD_REQUIREMENTS_MESSAGE,
       success: false,
@@ -274,14 +340,17 @@ export const completeRegister = async (req, res) => {
   }
 
   try {
-    await verifyMsg91AccessToken(accessToken);
+    await verifyMsg91AccessToken(accessToken, normalizedPhone);
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = await prisma.$transaction(async (tx) => {
       const existingUsers = await tx.user.findMany({
         where: {
-          OR: [{ username: trimmedUsername }, { phone: normalizedPhone }],
+          OR: [
+          { username: { equals: trimmedUsername, mode: "insensitive" } },
+          { phone: normalizedPhone },
+        ],
         },
         select: {
           id: true,
@@ -315,10 +384,11 @@ export const completeRegister = async (req, res) => {
           password: hashedPassword,
           phone: normalizedPhone,
           isVerified: true,
-          isAdmin: isAdminUsername(trimmedUsername),
+          isAdmin: false,
         },
         select: {
           username: true,
+          password: true,
           isAdmin: true,
         },
       });
@@ -341,10 +411,10 @@ export const completeRegister = async (req, res) => {
 };
 
 export const login = async (req, res) => {
-  const { username, password } = req.body;
-  const trimmedUsername = String(username || "").trim();
+  const { username, password } = req.body || {};
+  const trimmedUsername = typeof username === "string" ? username.trim() : "";
 
-  if (!trimmedUsername || !password) {
+  if (!trimmedUsername || typeof password !== "string" || !password) {
     return res.status(400).json({
       message: "Username and password are required.",
       success: false,
@@ -362,8 +432,10 @@ export const login = async (req, res) => {
       },
     });
 
-    if (!user) {
-      return res.status(404).json({ message: "User not found.", success: false });
+    // One answer for unknown users and wrong passwords, so usernames can't be probed.
+    const validPassword = await bcrypt.compare(password, user?.password || UNKNOWN_USER_HASH);
+    if (!user || !validPassword) {
+      return res.status(401).json({ message: INVALID_LOGIN_MESSAGE, success: false });
     }
 
     if (!user.isVerified) {
@@ -373,12 +445,14 @@ export const login = async (req, res) => {
       });
     }
 
-    const validPassword = await bcrypt.compare(password, user.password);
-    if (!validPassword) {
-      return res.status(401).json({ message: "Invalid password.", success: false });
+    if (!user.phone) {
+      return res.status(403).json({
+        message: "This account has no phone number. Please sign in with Google.",
+        success: false,
+      });
     }
 
-    res.json({ success: true, phone: user.phone });
+    res.json({ success: true, phone: user.phone, loginTicket: issueLoginTicket(user) });
   } catch (error) {
     console.error("Login error:", error);
     const { status, message } = getAuthErrorResponse(error);
@@ -387,8 +461,8 @@ export const login = async (req, res) => {
 };
 
 export const completeLogin = async (req, res) => {
-  const { username, accessToken } = req.body;
-  const trimmedUsername = String(username || "").trim();
+  const { username, accessToken, loginTicket } = req.body || {};
+  const trimmedUsername = typeof username === "string" ? username.trim() : "";
 
   if (!trimmedUsername || !accessToken) {
     return res.status(400).json({
@@ -398,39 +472,45 @@ export const completeLogin = async (req, res) => {
   }
 
   try {
-    await verifyMsg91AccessToken(accessToken);
+    const ticket = verifyLoginTicket(loginTicket, trimmedUsername);
+    const user = ticket
+      ? await prisma.user.findUnique({
+          where: { username: trimmedUsername },
+          select: {
+            username: true,
+            password: true,
+            phone: true,
+            isAdmin: true,
+            isVerified: true,
+          },
+        })
+      : null;
 
-    const user = await prisma.user.findUnique({
-      where: { username: trimmedUsername },
-      select: {
-        username: true,
-        isAdmin: true,
-      },
-    });
-
-    if (!user) {
-      return res.status(404).json({ message: "User not found.", success: false });
+    if (!user?.isVerified || ticket.pwd !== passwordFingerprint(user.password)) {
+      return res.status(401).json({
+        message: "Your login session expired. Please enter your password again.",
+        success: false,
+      });
     }
 
-    const updatedUser =
-      user.isAdmin === isAdminUsername(trimmedUsername)
-        ? user
-        : await prisma.user.update({
-            where: { username: trimmedUsername },
-            data: { isAdmin: isAdminUsername(trimmedUsername) },
-            select: {
-              username: true,
-              isAdmin: true,
-            },
-          });
+    await verifyMsg91AccessToken(accessToken, normalizePhone(user.phone));
+
+    // ADMIN_USERNAMES promotes an account; removing admin access is done from the admin panel.
+    if (!user.isAdmin && isAdminUsername(user.username)) {
+      await prisma.user.update({
+        where: { username: user.username },
+        data: { isAdmin: true },
+      });
+      user.isAdmin = true;
+    }
 
     res.json({
       success: true,
-      accessToken: issueAccessToken(updatedUser),
+      accessToken: issueAccessToken(user),
       message: "Login successful.",
       user: {
-        username: updatedUser.username,
-        isAdmin: Boolean(updatedUser.isAdmin),
+        username: user.username,
+        isAdmin: Boolean(user.isAdmin),
       },
     });
   } catch (error) {
@@ -445,9 +525,9 @@ export const getProtected = (req, res) => {
 };
 
 export const googleAuthenticate = async (req, res) => {
-  const { credential } = req.body;
+  const { credential } = req.body || {};
 
-  if (!credential) {
+  if (typeof credential !== "string" || !credential) {
     return res.status(400).json({
       message: "Google credential is required.",
       success: false,
@@ -484,7 +564,7 @@ export const googleAuthenticate = async (req, res) => {
             firstName,
             lastName,
             isVerified: true,
-            isAdmin: isAdminUsername(resolvedUsername),
+            isAdmin: matchedUser.isAdmin || isAdminUsername(resolvedUsername),
           },
         });
       }
@@ -501,7 +581,7 @@ export const googleAuthenticate = async (req, res) => {
           firstName,
           lastName,
           isVerified: true,
-          isAdmin: isAdminUsername(username),
+          isAdmin: false,
         },
       });
     });

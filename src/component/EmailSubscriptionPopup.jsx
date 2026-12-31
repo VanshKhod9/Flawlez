@@ -1,6 +1,7 @@
 import React, { useState, useContext, useEffect, useCallback } from "react";
 import { CartContext } from "../context/Cartcontext";
 import { getAccount, getSubscriptionStatus, subscribeEmail } from "../api";
+import useOverlay from "../utils/useOverlay";
 import "./EmailSubscriptionPopup.css";
 
 const EMAIL_POPUP_SNOOZE_MS = 1000 * 60 * 60 * 24 * 7;
@@ -11,6 +12,7 @@ export default function EmailSubscriptionPopup() {
   const [email, setEmail] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState("");
 
   const getDismissKey = useCallback(() => {
     const username = String(currentUser?.username || "").trim().toLowerCase();
@@ -119,8 +121,9 @@ export default function EmailSubscriptionPopup() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
     if (!email || !email.includes("@")) {
-      alert("Please enter a valid email address");
+      setError("Please enter a valid email address");
       return;
     }
 
@@ -129,7 +132,7 @@ export default function EmailSubscriptionPopup() {
     try {
       const token = localStorage.getItem("token");
       if (!token) {
-        alert("Please login to subscribe");
+        setError("Please log in to subscribe.");
         return;
       }
 
@@ -145,23 +148,31 @@ export default function EmailSubscriptionPopup() {
           setSubmitted(false); // Reset for next time
         }, 2000);
       } else {
-        alert(response.message || "Failed to subscribe. Please try again.");
+        setError(response.message || "Failed to subscribe. Please try again.");
       }
     } catch (error) {
       console.error("Subscription error:", error);
-      alert(error.message || "Failed to subscribe. Please try again.");
+      setError(error.message || "Failed to subscribe. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const popupRef = useOverlay(isLoggedIn && isOpen, handleClose);
 
   // Only render if user is logged in and popup should be open
   if (!isLoggedIn || !isOpen) return null;
 
   return (
     <div className="email-popup-overlay" onClick={handleClose}>
-      <div className="email-popup-content" onClick={(e) => e.stopPropagation()}>
-        <button className="email-popup-close" onClick={handleClose}>×</button>
+      <div
+        ref={popupRef}
+        className="email-popup-content"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Newsletter"
+        onClick={(e) => e.stopPropagation()}>
+        <button className="email-popup-close" onClick={handleClose} aria-label="Close">×</button>
         
         {!submitted ? (
           <>
@@ -172,6 +183,7 @@ export default function EmailSubscriptionPopup() {
               <input
                 type="email"
                 placeholder="Enter your email"
+                aria-label="Email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -181,6 +193,7 @@ export default function EmailSubscriptionPopup() {
                 {isSubmitting ? "Subscribing..." : "Subscribe"}
               </button>
             </form>
+            {error ? <p className="email-popup-error" role="alert">{error}</p> : null}
             <p className="email-popup-note">We respect your privacy. Unsubscribe anytime.</p>
           </>
         ) : (

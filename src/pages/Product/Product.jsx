@@ -18,8 +18,7 @@ export default function Product() {
   const { cart, addToCart, updateQuantity, getItemKey } = useContext(CartContext);
   const { products, loading, refreshProducts } = useProducts();
   const [product, setProduct] = useState(null);
-  const [productError, setProductError] = useState("");
-  const [quantity, setQuantity] = useState(1);
+    const [quantity, setQuantity] = useState(1);
   const [grind, setGrind] = useState("Whole Bean");
   const [activeImage, setActiveImage] = useState("");
   const [pendingBuyNowKey, setPendingBuyNowKey] = useState("");
@@ -42,10 +41,8 @@ export default function Product() {
         const data = await getProduct(id);
         if (!active) return;
         setProduct(data.product);
-        setProductError("");
       } catch (error) {
-        if (!active) return;
-        setProductError(error.message || "Unable to load product.");
+        console.error("Unable to load product:", error);
       }
     };
 
@@ -121,7 +118,7 @@ export default function Product() {
         <SubNavbar />
         <div className="product-page">
           <div className="product-container">
-            <h2>Loading product...</h2>
+            <h2 role="status">Loading product...</h2>
           </div>
         </div>
       </>
@@ -135,8 +132,8 @@ export default function Product() {
         <SubNavbar />
         <div className="product-page">
           <div className="product-container">
-            <h2>{productError || "Product not found"}</h2>
-            <button className="product-back" onClick={() => navigate("/home")}>
+            <h2>We couldn’t find that coffee.</h2>
+            <button className="secondary-btn" onClick={() => navigate("/home")}>
               Back to shop
             </button>
           </div>
@@ -211,14 +208,16 @@ export default function Product() {
               <img src={activeImage || currentProduct.image} alt={currentProduct.name} className="product-hero" />
             </div>
             <div className="product-gallery-strip">
-              {gallery.map((image) => (
+              {gallery.map((image, index) => (
                 <button
                   key={image}
                   type="button"
                   className={`gallery-thumb ${activeImage === image ? "active" : ""}`}
                   onClick={() => setActiveImage(image)}
+                  aria-label={`Show photo ${index + 1}`}
+                  aria-pressed={activeImage === image}
                 >
-                  <img src={image} alt={currentProduct.name} loading="lazy" />
+                  <img src={image} alt="" loading="lazy" />
                 </button>
               ))}
             </div>
@@ -258,18 +257,20 @@ export default function Product() {
                   <option>French Press</option>
                 </select>
               </label>
-              <label>
+              <div className="product-option">
                 Quantity
                 <div className="qty-row">
                   <button
                     type="button"
                     onClick={() => syncQuantity(quantity - 1)}
                     className="qty-btn"
+                    aria-label="Decrease quantity"
                     disabled={quantity <= 1}
                   >
                     -
                   </button>
                   <input
+                    aria-label="Quantity"
                     type="number"
                     min={1}
                     max={Math.max(1, currentProductStock || 1)}
@@ -280,17 +281,18 @@ export default function Product() {
                     type="button"
                     onClick={() => syncQuantity(quantity + 1)}
                     className="qty-btn"
+                    aria-label="Increase quantity"
                     disabled={quantity >= Math.max(1, currentProductStock || 1)}
                   >
                     +
                   </button>
                 </div>
-              </label>
+              </div>
             </div>
 
             <div className="product-buy">
               <div className="product-price-block">
-                <span>Selected total</span>
+                <span>Total</span>
                 <div className="product-price">₹{total}</div>
               </div>
               <button className="buy-btn" onClick={syncCartItem} disabled={isSoldOut}>
@@ -302,7 +304,11 @@ export default function Product() {
             </div>
 
             <div className="stock-indicator">
-              {isSoldOut ? "Currently unavailable" : `${currentProduct.stock} units in stock`}
+              {isSoldOut
+                ? "Currently unavailable"
+                : currentProductStock <= 5
+                  ? `Only ${currentProductStock} left`
+                  : "In stock"}
             </div>
 
             <div className="product-benefits">
@@ -331,11 +337,10 @@ export default function Product() {
           </button>
         </div>
 
-        <div className="suggestions">
+        {relatedProducts.length > 0 ? <div className="suggestions">
           <div className="suggestions-head">
             <span className="suggestions-kicker">More To Brew</span>
             <h3>You may also like</h3>
-            <p>Explore a few more roasts from the current lineup without losing the same premium feel.</p>
           </div>
           <div className="suggest-grid">
             {relatedProducts.map((item) => (
@@ -360,7 +365,7 @@ export default function Product() {
               </button>
             ))}
           </div>
-        </div>
+        </div> : null}
       </div>
       <Footer />
     </>

@@ -1,4 +1,18 @@
 import prisma from "../config/prisma.js";
+import { cleanText } from "../utils/validation.js";
+
+const MAX_COMMENT_LENGTH = 1000;
+
+const readReviewInput = (body) => {
+  const rating = Number(body?.rating);
+  const comment = cleanText(body?.comment, MAX_COMMENT_LENGTH);
+
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return { error: "Rating must be between 1 and 5." };
+  }
+
+  return comment ? { rating, comment } : { error: "Comment is required." };
+};
 
 const normalizeReview = (review, currentUser) => ({
   ...review,
@@ -9,6 +23,7 @@ export const getReviews = async (req, res) => {
   try {
     const reviews = await prisma.review.findMany({
       orderBy: { createdAt: "desc" },
+      take: 200,
     });
 
     const currentUser = req.user?.username;
@@ -21,22 +36,18 @@ export const getReviews = async (req, res) => {
 
 export const addReview = async (req, res) => {
   try {
-    const { rating, comment } = req.body;
+    const { rating, comment, error } = readReviewInput(req.body);
     const username = req.user.username;
 
-    if (!Number.isFinite(Number(rating)) || Number(rating) < 1 || Number(rating) > 5) {
-      return res.status(400).json({ success: false, message: "Rating must be between 1 and 5." });
-    }
-
-    if (!String(comment || "").trim()) {
-      return res.status(400).json({ success: false, message: "Comment is required." });
+    if (error) {
+      return res.status(400).json({ success: false, message: error });
     }
 
     const review = await prisma.review.create({
       data: {
         username,
-        rating: Number(rating),
-        comment: String(comment).trim(),
+        rating,
+        comment,
       },
     });
 
@@ -53,6 +64,12 @@ export const addReview = async (req, res) => {
 export const updateReview = async (req, res) => {
   try {
     const username = req.user.username;
+    const { rating, comment, error } = readReviewInput(req.body);
+
+    if (error) {
+      return res.status(400).json({ success: false, message: error });
+    }
+
     const review = await prisma.review.findFirst({
       where: {
         id: Number(req.params.id),
@@ -67,8 +84,8 @@ export const updateReview = async (req, res) => {
     const updated = await prisma.review.update({
       where: { id: review.id },
       data: {
-        rating: Number(req.body.rating),
-        comment: String(req.body.comment || "").trim(),
+        rating,
+        comment,
       },
     });
 

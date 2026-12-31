@@ -20,6 +20,8 @@ export default function Login() {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [widgetPhone, setWidgetPhone] = useState("");
+  const [loginTicket, setLoginTicket] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
   const { setSessionFromToken } = useContext(CartContext);
   const { products } = useProducts();
@@ -33,6 +35,7 @@ export default function Login() {
       const res = await login(username, password);
       if (res.success) {
         setWidgetPhone(res.phone);
+        setLoginTicket(res.loginTicket);
         setStep(2);
       } else {
         setMessage(res.message || "Invalid credentials.");
@@ -46,7 +49,7 @@ export default function Login() {
 
   const handleWidgetSuccess = async (data) => {
     try {
-      const res = await completeLogin(username, data.message);
+      const res = await completeLogin(username, data.message, loginTicket);
       if (res.success) {
         setSessionFromToken(res.accessToken);
         navigate(res.user?.isAdmin ? "/admin" : "/home");
@@ -81,35 +84,10 @@ export default function Login() {
         <section className="auth-shell">
           <div className="auth-intro">
             <div className="auth-intro-copy">
-              <span className="auth-kicker">Flawlez account</span>
-              <h1>Welcome back to a cleaner coffee routine.</h1>
+              <h1>Welcome back.</h1>
               <p>
-                Track orders, save addresses, move through checkout faster, and keep your favorite
-                coffees one step away.
+                Log in to track orders, reuse saved addresses and check out faster.
               </p>
-
-              <div className="auth-benefits">
-                <div>
-                  <strong>Fast reorders</strong>
-                  <span>Pick up where you left off without friction.</span>
-                </div>
-                <div>
-                  <strong>Secure access</strong>
-                  <span>Use Google or password plus OTP based login.</span>
-                </div>
-                <div>
-                  <strong>Order visibility</strong>
-                  <span>Review payment and shipment details from one place.</span>
-                </div>
-              </div>
-
-              <div className="auth-intro-note">
-                <strong>Account perks</strong>
-                <p>
-                  Built for repeat buyers who want fewer steps, clearer tracking, and smoother
-                  checkout every time they come back to Flawlez.
-                </p>
-              </div>
             </div>
           </div>
 
@@ -117,10 +95,6 @@ export default function Login() {
             <div className="auth-card-shell">
               <div className="auth-card-head">
                 <span className="auth-step">{step === 1 ? "Step 1 of 2" : "Step 2 of 2"}</span>
-                <div className="auth-card-meta">
-                  <span className="auth-card-pill">Google available</span>
-                  <span className="auth-card-pill muted">OTP protected</span>
-                </div>
                 <h2>Log In</h2>
                 <p>
                   {step === 1
@@ -146,35 +120,41 @@ export default function Login() {
                         value={username}
                         onChange={(event) => setUsername(event.target.value)}
                         placeholder="Enter your username"
+                        autoComplete="username"
+                        autoCapitalize="none"
                         required
                         disabled={loading}
                       />
-                      <span className="auth-label-hint">Use the same username tied to your account.</span>
                     </label>
 
                     <label className="auth-label">
                       Password
-                      <input
-                        type="password"
-                        className="auth-input"
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        placeholder="Enter your password"
-                        required
-                        disabled={loading}
-                      />
-                      <span className="auth-label-hint">Your second step stays protected through OTP.</span>
+                      <span className="auth-password-group">
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          className="auth-input"
+                          value={password}
+                          onChange={(event) => setPassword(event.target.value)}
+                          placeholder="Enter your password"
+                          autoComplete="current-password"
+                          required
+                          disabled={loading}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((current) => !current)}
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                        >
+                          {showPassword ? "Hide" : "Show"}
+                        </button>
+                      </span>
                     </label>
 
-                    {message ? <p className="auth-message error">{message}</p> : null}
+                    {message ? <p className="auth-message error" role="alert">{message}</p> : null}
 
                     <button type="submit" className="auth-primary-btn" disabled={loading}>
                       {loading ? "Checking..." : "Continue to OTP"}
                     </button>
-
-                    <p className="auth-form-footnote">
-                      Google is the fastest route. Password login keeps your existing account flow intact.
-                    </p>
 
                     <p className="auth-link-row">
                       New to Flawlez? <Link to="/signup">Create your account</Link>
@@ -184,14 +164,14 @@ export default function Login() {
               ) : (
                 <div className="auth-otp-panel">
                   <div className="auth-otp-copy">
-                    <p>We’ve sent verification access to {widgetPhone}.</p>
+                    <p>We’re sending a code to your number ending in {String(widgetPhone).slice(-4)}.</p>
                   </div>
                   <OTPWidget
                     identifier={widgetPhone}
                     onSuccess={handleWidgetSuccess}
                     onFailure={handleWidgetFailure}
                   />
-                  {message ? <p className="auth-message error">{message}</p> : null}
+                  {message ? <p className="auth-message error" role="alert">{message}</p> : null}
                   <button className="auth-secondary-btn" onClick={() => { setStep(1); setMessage(""); }}>
                     Back to login
                   </button>

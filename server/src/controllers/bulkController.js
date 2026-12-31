@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { cleanText, isValidEmail } from "../utils/validation.js";
 
 const BULK_EMAIL_CONFIG_ERROR =
   "Bulk inquiry email is not configured. Add SMTP credentials and BULK_LEADS_TO_EMAIL on the backend.";
@@ -35,9 +36,8 @@ const getTransporter = () => {
   return transporter;
 };
 
-const normalizeValue = (value) => String(value || "").trim();
-
-const validateEmail = (value) => /\S+@\S+\.\S+/.test(String(value || "").trim());
+// Single-line fields end up in email headers, so line breaks are removed.
+const normalizeValue = (value) => cleanText(value).replace(/[\r\n]+/g, " ");
 
 const buildMailHtml = ({
   company,
@@ -112,13 +112,14 @@ ${message || "No additional notes were provided."}
 `.trim();
 
 export const submitBulkInquiry = async (req, res) => {
-  const company = normalizeValue(req.body.company);
-  const contactPerson = normalizeValue(req.body.contactPerson);
-  const email = normalizeValue(req.body.email).toLowerCase();
-  const phone = normalizeValue(req.body.phone);
-  const orderType = normalizeValue(req.body.orderType);
-  const monthlyVolume = normalizeValue(req.body.monthlyVolume);
-  const message = normalizeValue(req.body.message);
+  const body = req.body || {};
+  const company = normalizeValue(body.company);
+  const contactPerson = normalizeValue(body.contactPerson);
+  const email = normalizeValue(body.email).toLowerCase();
+  const phone = normalizeValue(body.phone);
+  const orderType = normalizeValue(body.orderType);
+  const monthlyVolume = normalizeValue(body.monthlyVolume);
+  const message = cleanText(body.message, 4000);
 
   if (!company || !contactPerson || !email || !phone || !orderType || !monthlyVolume) {
     return res.status(400).json({
@@ -127,7 +128,7 @@ export const submitBulkInquiry = async (req, res) => {
     });
   }
 
-  if (!validateEmail(email)) {
+  if (!isValidEmail(email)) {
     return res.status(400).json({
       success: false,
       message: "Please enter a valid email address.",
@@ -172,14 +173,9 @@ export const submitBulkInquiry = async (req, res) => {
   } catch (error) {
     console.error("Bulk inquiry email error:", error);
 
-    const message =
-      error.message === BULK_EMAIL_CONFIG_ERROR
-        ? BULK_EMAIL_CONFIG_ERROR
-        : "Unable to send your bulk inquiry right now. Please try again shortly.";
-
     return res.status(500).json({
       success: false,
-      message,
+      message: "Unable to send your bulk inquiry right now. Please try again shortly.",
     });
   }
 };

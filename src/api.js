@@ -88,6 +88,7 @@ async function handleJsonResponse(res) {
 
     if (res.status === 401) {
       localStorage.removeItem("token");
+      window.dispatchEvent(new Event("flawlez:signed-out"));
       const error = new Error(message || "Token expired - please login again");
       error.status = 401;
       throw error;
@@ -146,11 +147,11 @@ export async function login(username, password) {
   return handleJsonResponse(res);
 }
 
-export async function completeLogin(username, accessToken) {
+export async function completeLogin(username, accessToken, loginTicket) {
   const res = await fetch(`${API_URL}/login/complete`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, accessToken }),
+    body: JSON.stringify({ username, accessToken, loginTicket }),
   });
   return handleJsonResponse(res);
 }

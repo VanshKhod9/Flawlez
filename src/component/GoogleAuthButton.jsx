@@ -58,7 +58,7 @@ export default function GoogleAuthButton({
 
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID) {
-      setStatus("Google sign-in is not configured yet.");
+      console.warn("Google sign-in is hidden: VITE_GOOGLE_CLIENT_ID is not set.");
       return undefined;
     }
 
@@ -120,6 +120,8 @@ export default function GoogleAuthButton({
       window.removeEventListener("resize", handleResize);
     };
   }, [buttonText]);
+
+  if (!GOOGLE_CLIENT_ID) return null;
 
   return (
     <div className="auth-provider-stack">

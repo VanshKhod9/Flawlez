@@ -31,6 +31,7 @@ export default function Signup() {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [widgetPhone, setWidgetPhone] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
   const { setSessionFromToken } = useContext(CartContext);
   const { products } = useProducts();
@@ -109,35 +110,10 @@ export default function Signup() {
         <section className="auth-shell">
           <div className="auth-intro">
             <div className="auth-intro-copy">
-              <span className="auth-kicker">Create your account</span>
-              <h1>Join the Flawlez side of better coffee.</h1>
+              <h1>Better coffee starts here.</h1>
               <p>
-                Save your address, revisit past orders, move through checkout quickly, and stay close
-                to new releases and offers.
+                Create an account to save your address, track orders and check out faster.
               </p>
-
-              <div className="auth-benefits">
-                <div>
-                  <strong>Quicker checkout</strong>
-                  <span>Save details once and order faster the next time.</span>
-                </div>
-                <div>
-                  <strong>Order tracking</strong>
-                  <span>See your payment and delivery progress in one place.</span>
-                </div>
-                <div>
-                  <strong>Launch perks</strong>
-                  <span>Get early access to drops, offers, and featured roasts.</span>
-                </div>
-              </div>
-
-              <div className="auth-intro-note">
-                <strong>Why sign up</strong>
-                <p>
-                  Create one account and your future orders become faster, calmer, and easier to
-                  manage across every Flawlez visit.
-                </p>
-              </div>
             </div>
           </div>
 
@@ -145,10 +121,6 @@ export default function Signup() {
             <div className="auth-card-shell">
               <div className="auth-card-head">
                 <span className="auth-step">{step === 1 ? "Step 1 of 2" : "Step 2 of 2"}</span>
-                <div className="auth-card-meta">
-                  <span className="auth-card-pill">Google available</span>
-                  <span className="auth-card-pill muted">India OTP ready</span>
-                </div>
                 <h2>Sign Up</h2>
                 <p>
                   {step === 1
@@ -174,10 +146,14 @@ export default function Signup() {
                         value={username}
                         onChange={(event) => setUsername(event.target.value)}
                         placeholder="Choose a username"
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        minLength={3}
+                        maxLength={60}
                         required
                         disabled={loading}
                       />
-                      <span className="auth-label-hint">This becomes your Flawlez account handle.</span>
+                      <span className="auth-label-hint">You’ll use this to log in.</span>
                     </label>
 
                     <label className="auth-label">
@@ -190,6 +166,7 @@ export default function Signup() {
                           value={phone}
                           onChange={handlePhoneChange}
                           placeholder="Enter 10-digit mobile number"
+                          autoComplete="tel-national"
                           inputMode="numeric"
                           pattern="[0-9]{10}"
                           required
@@ -201,28 +178,34 @@ export default function Signup() {
 
                     <label className="auth-label">
                       Password
-                      <input
-                        type="password"
-                        className="auth-input"
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        placeholder="Create a strong password"
-                        minLength={8}
-                        required
-                        disabled={loading}
-                      />
+                      <span className="auth-password-group">
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          className="auth-input"
+                          value={password}
+                          onChange={(event) => setPassword(event.target.value)}
+                          placeholder="Create a strong password"
+                          autoComplete="new-password"
+                          minLength={8}
+                          required
+                          disabled={loading}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((current) => !current)}
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                        >
+                          {showPassword ? "Hide" : "Show"}
+                        </button>
+                      </span>
                       <span className="auth-label-hint">{PASSWORD_REQUIREMENTS_MESSAGE}</span>
                     </label>
 
-                    {message ? <p className="auth-message error">{message}</p> : null}
+                    {message ? <p className="auth-message error" role="alert">{message}</p> : null}
 
                     <button type="submit" className="auth-primary-btn" disabled={loading}>
                       {loading ? "Creating..." : "Continue to OTP"}
                     </button>
-
-                    <p className="auth-form-footnote">
-                      Google is the fastest way in. Manual signup keeps your phone-verified flow available.
-                    </p>
 
                     <p className="auth-link-row">
                       Already have an account? <Link to="/login">Log in</Link>
@@ -239,7 +222,7 @@ export default function Signup() {
                     onSuccess={handleWidgetSuccess}
                     onFailure={handleWidgetFailure}
                   />
-                  {message ? <p className="auth-message error">{message}</p> : null}
+                  {message ? <p className="auth-message error" role="alert">{message}</p> : null}
                   <button className="auth-secondary-btn" onClick={() => { setStep(1); setMessage(""); }}>
                     Back to signup
                   </button>

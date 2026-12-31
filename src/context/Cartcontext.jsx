@@ -66,6 +66,16 @@ export const CartProvider = ({ children }) => {
   };
 
   useEffect(() => {
+    const handleSignedOut = () => {
+      setCurrentUser(null);
+      setIsLoggedIn(false);
+    };
+
+    window.addEventListener("flawlez:signed-out", handleSignedOut);
+    return () => window.removeEventListener("flawlez:signed-out", handleSignedOut);
+  }, []);
+
+  useEffect(() => {
     try {
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(sanitizeCartForStorage(cart)));
     } catch (error) {

@@ -85,20 +85,17 @@ export default function Footer() {
         <div className="footer-top">
           <div className="footer-brand">
             <Link to="/home" className="footer-brand-mark" aria-label="Go to home">
-              <img src="/Flawlez5.png" alt="Flawlez Coffee" className="footer-logo" />
+              <img src="/logo-mark.png" alt="Flawlez Coffee" className="footer-logo" />
             </Link>
             <div className="footer-brand-copy">
-              <span className="footer-kicker">Flawlez Coffee</span>
-              <h2>Minimal, premium coffee buying built for modern routines.</h2>
+              <h2>Good coffee, made simple.</h2>
               <p>
-                Better product clarity, calmer browsing, and a faster checkout flow for people who
-                know exactly how they want their coffee to feel.
+                Small-batch roasts, delivered fresh across India.
               </p>
             </div>
           </div>
 
           <div className="footer-newsletter">
-            <span className="footer-kicker">Newsletter</span>
             <h3>Get early access to offers and new roasts.</h3>
             <p>Join the list for first looks at launches, restocks, and limited drops.</p>
 
@@ -107,6 +104,7 @@ export default function Footer() {
                 type="email"
                 placeholder="Enter your email"
                 aria-label="Email"
+                autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 required
@@ -117,7 +115,7 @@ export default function Footer() {
             </form>
 
             {subscribeMessage ? (
-              <p className={`footer-message ${subscribeState}`}>{subscribeMessage}</p>
+              <p role="status" className={`footer-message ${subscribeState}`}>{subscribeMessage}</p>
             ) : null}
           </div>
         </div>
@@ -173,8 +171,8 @@ export default function Footer() {
         </div>
 
         <div className="footer-bottom">
-          <p>© {new Date().getFullYear()} Flawlez Coffee. Designed for calmer coffee shopping.</p>
-          <p>Secure checkout, live order tracking, and premium roasts without the usual ecommerce noise.</p>
+          <p>© {new Date().getFullYear()} Flawlez Coffee. All rights reserved.</p>
+          <p>Secure payments by Razorpay.</p>
         </div>
       </div>
     </footer>

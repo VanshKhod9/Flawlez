@@ -59,8 +59,12 @@ export default function Story() {
       <CartPopup />
       <SearchOverlay products={products} />
       <main className="story-page">
-        <section className="story-hero">
-          <div className="story-hero-content">
+        <section className="photo-hero">
+          <img
+            src="/hero-showcase/flawlez-showcase-2.jpg"
+            alt="A hand lifting the illustrated lid off a jar of Flawlez coffee"
+          />
+          <div className="photo-hero-copy">
             <h1>Crafting coffee with purpose since 2015</h1>
             <p>
               From farm to cup, we celebrate the growers, roasters, and baristas who make every sip

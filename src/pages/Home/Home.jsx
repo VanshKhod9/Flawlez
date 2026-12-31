@@ -1,5 +1,5 @@
-import React, { useContext, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useContext, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { CartContext } from "../../context/Cartcontext";
 import { useProducts } from "../../context/ProductContext";
 import Navbar from "../../component/Navbar";
@@ -7,42 +7,48 @@ import SubNavbar from "../../component/Subnavbar";
 import CartPopup from "../../component/Cartpopup";
 import SearchOverlay from "../../component/Searchoverlay";
 import Footer from "../../component/Footer";
+import Reveal from "../../component/Reveal";
 import "./Home.css";
 
-const brandPoints = [
-  "Fresh roast dispatch",
-  "Balanced premium blends",
-  "Secure checkout with Razorpay",
+const promises = [
+  "Roasted in small batches",
+  "Delivered across India",
+  "UPI, cards and netbanking",
+  "Secure checkout by Razorpay",
 ];
 
-const editorialNotes = [
+const ritual = [
   {
-    title: "Minimal, not empty",
-    copy: "Everything a first-time buyer needs is visible quickly, without noisy ecommerce clutter.",
+    title: "Reach",
+    copy: "The jar that lives by the kettle.",
+    image: "/hero-showcase/flawlez-showcase-1.jpg",
+    alt: "A Flawlez Classic Roast jar on a wooden board with scattered coffee beans",
   },
   {
-    title: "Built for repeat orders",
-    copy: "Saved account details, cleaner product pages, and simpler cart flow reduce checkout hesitation.",
+    title: "Open",
+    copy: "Twist the lid. Breathe in first.",
+    image: "/hero-showcase/flawlez-showcase-2.jpg",
+    alt: "A hand lifting the illustrated lid off the jar",
   },
   {
-    title: "Premium but grounded",
-    copy: "Warm tones, restrained motion, and stronger spacing make the brand feel considered and trustworthy.",
+    title: "Pour",
+    copy: "Hot water, warm milk, your way.",
+    image: "/hero-showcase/flawlez-showcase-3.jpg",
+    alt: "Milk being poured into a stoneware cup of coffee",
   },
-];
-
-const fallbackHeroImages = [
-  "/hero-showcase/flawlez-showcase-1.png",
-  "/hero-showcase/flawlez-showcase-2.png",
-  "/hero-showcase/flawlez-showcase-3.png",
-  "/hero-showcase/flawlez-showcase-4.png",
+  {
+    title: "Pause",
+    copy: "Five quiet minutes, all yours.",
+    image: "/hero-showcase/flawlez-showcase-4.jpg",
+    alt: "A steaming cup of coffee beside the jar",
+  },
 ];
 
 export default function Home() {
   const navigate = useNavigate();
   const { cart, addToCart, updateQuantity, getItemKey } = useContext(CartContext);
-  const { products, loading, error } = useProducts();
+  const { products, loading, error, refreshProducts } = useProducts();
   const [filter, setFilter] = useState("all");
-  const [fallbackSlideIndex, setFallbackSlideIndex] = useState(0);
 
   const buildCatalogCartItem = (product) => {
     const weight = String(product.weight || "").trim();
@@ -64,29 +70,6 @@ export default function Home() {
       unitPrice: product.priceValue,
     };
   };
-
-  const featuredProducts = useMemo(
-    () => products.filter((product) => product.featured).slice(0, 3),
-    [products]
-  );
-
-  const heroFallbackSlides = fallbackHeroImages;
-
-  useEffect(() => {
-    setFallbackSlideIndex(0);
-  }, [heroFallbackSlides]);
-
-  useEffect(() => {
-    if (heroFallbackSlides.length < 2) {
-      return undefined;
-    }
-
-    const intervalId = window.setInterval(() => {
-      setFallbackSlideIndex((current) => (current + 1) % heroFallbackSlides.length);
-    }, 3200);
-
-    return () => window.clearInterval(intervalId);
-  }, [heroFallbackSlides]);
 
   const visibleProducts = useMemo(() => {
     if (filter === "featured") {
@@ -124,106 +107,43 @@ export default function Home() {
       <SearchOverlay products={products} />
 
       <main className="home-page">
-        <section className="home-announcement">
-          {brandPoints.map((point) => (
-            <span key={point}>{point}</span>
-          ))}
-        </section>
-
-        <section className="hero-shell">
+        <section className="hero">
+          <img
+            className="hero-photo"
+            src="/hero-showcase/flawlez-showcase-4.jpg"
+            alt="A steaming cup of coffee beside a jar of Flawlez Classic Roast"
+            fetchPriority="high"
+          />
           <div className="hero-copy">
-            <span className="hero-eyebrow">Flawlez Coffee</span>
-            <h1>Specialty coffee, presented with more calm and bought with less friction.</h1>
-            <p>
-              A cleaner store for modern coffee buyers: premium roasts, stronger product storytelling,
-              and a faster path from browse to checkout.
-            </p>
-
+            <h1>Slow mornings, seriously good coffee.</h1>
+            <p>Small-batch roasts with clear flavour notes, packed fresh and delivered across India.</p>
             <div className="hero-actions">
               <button
                 className="primary-cta"
                 onClick={() => document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" })}
               >
-                Shop Coffee
+                Shop coffee
               </button>
-              <button className="secondary-cta" onClick={() => navigate("/story")}>
-                Read Our Story
-              </button>
+              <Link className="hero-link" to="/quiz">
+                Find your roast
+              </Link>
             </div>
           </div>
-
-          <div className="hero-stack">
-            {featuredProducts.length > 0 ? (
-              featuredProducts.map((product) => (
-                <button
-                  key={product.id}
-                  className="hero-product-card"
-                  onClick={() => navigate(`/product/${product.slug}`)}
-                >
-                  <img src={product.image} alt={product.name} loading="lazy" />
-                  <div>
-                    <span>{product.tag || "Signature roast"}</span>
-                    <strong>{product.name}</strong>
-                    <p>{product.description}</p>
-                  </div>
-                </button>
-              ))
-            ) : (
-              <div className="hero-empty-state">
-                <span>Flawlez Showcase</span>
-                <strong>A closer look at the Flawlez jar, the pour, and the warm everyday ritual around each cup.</strong>
-                <p>
-                  From label details to fresh pours and ready-to-drink moments, this showcase brings
-                  the product experience to life before the first sip.
-                </p>
-                <div className="hero-empty-slider" aria-label="Flawlez coffee preview slideshow">
-                  <div className="hero-empty-slider-viewport">
-                    <div
-                      className="hero-empty-slider-track"
-                      style={{ transform: `translate3d(-${fallbackSlideIndex * 100}%, 0, 0)` }}
-                    >
-                      {heroFallbackSlides.map((image, index) => (
-                        <div className="hero-empty-slide" key={`${image}-${index}`}>
-                          <img
-                            src={image}
-                            alt={`Flawlez coffee preview ${index + 1}`}
-                            loading="lazy"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="hero-empty-slider-dots">
-                    {heroFallbackSlides.map((image, index) => (
-                      <button
-                        key={`${image}-${index}`}
-                        type="button"
-                        className={index === fallbackSlideIndex ? "active" : ""}
-                        onClick={() => setFallbackSlideIndex(index)}
-                        aria-label={`Show preview ${index + 1}`}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
         </section>
 
-        <section className="home-section editorial-band">
-          {editorialNotes.map((item) => (
-            <article key={item.title} className="editorial-card">
-              <h3>{item.title}</h3>
-              <p>{item.copy}</p>
-            </article>
-          ))}
-        </section>
+        <div className="promise-strip">
+          <ul>
+            {promises.map((promise) => (
+              <li key={promise}>{promise}</li>
+            ))}
+          </ul>
+        </div>
 
         <section className="home-section catalog-section" id="catalog">
           <div className="section-head">
             <div>
-              <span className="section-kicker">Shop</span>
-              <h2>Current coffee lineup</h2>
+              <h2>Pick your jar</h2>
+              <p>Every roast, ready to ship.</p>
             </div>
 
             <div className="catalog-filters">
@@ -236,6 +156,7 @@ export default function Home() {
                 <button
                   key={value}
                   className={filter === value ? "active" : ""}
+                  aria-pressed={filter === value}
                   onClick={() => setFilter(value)}
                 >
                   {label}
@@ -244,8 +165,25 @@ export default function Home() {
             </div>
           </div>
 
-          {loading ? <div className="catalog-state">Loading products...</div> : null}
-          {!loading && error ? <div className="catalog-state error">{error}</div> : null}
+          {loading ? (
+            <div className="product-grid" role="status" aria-label="Loading coffees">
+              {[0, 1, 2].map((item) => (
+                <div className="product-card product-skeleton" key={item}>
+                  <div className="product-image-wrap" />
+                  <span />
+                  <span />
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {!loading && error ? (
+            <div className="catalog-state error" role="alert">
+              <p>We couldn’t load the coffees. Please check your connection and try again.</p>
+              <button type="button" className="secondary-cta" onClick={refreshProducts}>
+                Try again
+              </button>
+            </div>
+          ) : null}
           {!loading && !error && visibleProducts.length === 0 ? (
             <div className="catalog-state">No products are available in this view yet.</div>
           ) : null}
@@ -254,7 +192,7 @@ export default function Home() {
             <div className="product-grid">
               {visibleProducts.map((product) => (
                 <article className="product-card" key={product.id || product.slug}>
-                  <button className="product-image-wrap" onClick={() => navigate(`/product/${product.slug}`)}>
+                  <button className="product-image-wrap" onClick={() => navigate(`/product/${product.slug}`)} aria-label={`View ${product.name}`}>
                     {product.tag ? <span className="product-tag">{product.tag}</span> : null}
                     <img src={product.image} alt={product.name} loading="lazy" />
                   </button>
@@ -265,17 +203,11 @@ export default function Home() {
                     </button>
                     <p className="product-desc">{product.description}</p>
                     <div className="product-meta-row">
-                      <div className="product-price-stack">
-                        <span className="product-price">{product.price}</span>
-                        {product.weight ? <span className="product-weight">{product.weight}</span> : null}
-                      </div>
-                      <span className={`product-meta ${product.stock <= 5 ? "low-stock" : ""}`}>
-                        {product.stock <= 0
-                          ? "Sold out"
-                          : product.stock <= 5
-                            ? `${product.stock} left`
-                            : product.weight || "250g"}
-                      </span>
+                      <span className="product-price">{product.price}</span>
+                      {product.weight ? <span className="product-meta">{product.weight}</span> : null}
+                      {product.stock > 0 && product.stock <= 5 ? (
+                        <span className="product-meta low-stock">Only {product.stock} left</span>
+                      ) : null}
                     </div>
                   </div>
 
@@ -325,6 +257,65 @@ export default function Home() {
               ))}
             </div>
           ) : null}
+        </section>
+
+        <section className="ritual" aria-labelledby="ritual-title">
+          <Reveal className="ritual-head">
+            <h2 id="ritual-title">Four small steps to a better morning</h2>
+          </Reveal>
+          <div className="ritual-strip">
+            {ritual.map((step) => (
+              <figure className="ritual-step" key={step.title}>
+                <img src={step.image} alt={step.alt} loading="lazy" />
+                <figcaption>
+                  <strong>{step.title}</strong>
+                  <span>{step.copy}</span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+
+        <section className="home-section">
+          <Reveal className="quiz-band">
+            <div className="quiz-band-copy">
+              <h2>Yellow jar or pink jar?</h2>
+              <p>Answer four quick questions and we’ll match you with a roast.</p>
+              <Link className="light-cta" to="/quiz">
+                Take the quiz
+              </Link>
+            </div>
+            <div className="quiz-band-jars" aria-hidden="true">
+              <img src="/jar-rose.png" alt="" loading="lazy" />
+              <img src="/jar-yellow.png" alt="" loading="lazy" />
+            </div>
+          </Reveal>
+        </section>
+
+        <section className="home-section story-split">
+          <Reveal className="story-split-photo">
+            <img
+              src="/hero-showcase/flawlez-showcase-3.jpg"
+              alt="Milk being poured into a cup of Flawlez coffee"
+              loading="lazy"
+            />
+          </Reveal>
+          <Reveal className="story-split-copy" delay={120}>
+            <h2>From a tiny garage to your kitchen</h2>
+            <p>
+              We started in 2015 with one vintage roaster and a promise to source coffee ethically.
+              Today we slow-roast in Bengaluru, still in small batches.
+            </p>
+            <Link className="text-link" to="/story">
+              Read our story
+            </Link>
+            <hr />
+            <h3>Brewing for a café, office or event?</h3>
+            <p>We roast to order for businesses, with custom profiles and barista training.</p>
+            <Link className="text-link" to="/bulk-order">
+              Talk to us about bulk orders
+            </Link>
+          </Reveal>
         </section>
       </main>
       <Footer />

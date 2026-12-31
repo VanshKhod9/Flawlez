@@ -1,5 +1,8 @@
 import prisma from "../config/prisma.js";
 
+const FULFILLMENT_STATUSES = ["processing", "packed", "shipped", "delivered", "cancelled"];
+const PAYMENT_STATUSES = ["pending", "paid", "failed"];
+
 const serializeOrder = (order) => ({
   ...order,
   subtotal: Number(order.subtotal ?? 0),
@@ -63,6 +66,13 @@ export const updateAdminOrder = async (req, res) => {
     const fulfillmentStatus = String(req.body.fulfillmentStatus || order.fulfillmentStatus).trim();
     const paymentStatus = String(req.body.paymentStatus || order.paymentStatus).trim();
 
+    if (
+      !FULFILLMENT_STATUSES.includes(fulfillmentStatus) ||
+      !PAYMENT_STATUSES.includes(paymentStatus)
+    ) {
+      return res.status(400).json({ success: false, message: "Unknown order status." });
+    }
+
     const updated = await prisma.order.update({
       where: { id: order.id },
       data: {
@@ -117,11 +127,23 @@ export const updateAdminUser = async (req, res) => {
       return res.status(404).json({ success: false, message: "User not found." });
     }
 
+    const { isAdmin = user.isAdmin, isVerified = user.isVerified } = req.body || {};
+
+    if (typeof isAdmin !== "boolean" || typeof isVerified !== "boolean") {
+      return res.status(400).json({ success: false, message: "Invalid user settings." });
+    }
+
+    if (username === req.user.username && (!isAdmin || !isVerified)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "You cannot remove your own admin access." });
+    }
+
     const updated = await prisma.user.update({
       where: { username },
       data: {
-        isAdmin: req.body.isAdmin ?? user.isAdmin,
-        isVerified: req.body.isVerified ?? user.isVerified,
+        isAdmin,
+        isVerified,
       },
     });
 

@@ -1,4 +1,5 @@
 import React, { useState, useContext, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { CartContext } from "../../context/Cartcontext";
 import { API_URL, addReview, updateReview, deleteReview } from "../../api";
 import Navbar from "../../component/Navbar";
@@ -40,6 +41,7 @@ export default function FAQ() {
   const [reviews, setReviews] = useState([]);
   const [newReview, setNewReview] = useState({ rating: 5, comment: "" });
   const [editingReview, setEditingReview] = useState(null);
+  const [reviewError, setReviewError] = useState("");
 
   useEffect(() => {
     if (activeTab === "reviews") {
@@ -54,7 +56,7 @@ export default function FAQ() {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       const data = await res.json();
-      setReviews(data || []);
+      setReviews(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error("Failed to load reviews:", error);
       setReviews([]);
@@ -63,29 +65,26 @@ export default function FAQ() {
 
   const handleAddReview = async (e) => {
     e.preventDefault();
-    if (!isLoggedIn) {
-      alert("Please login to post a review");
-      return;
-    }
-
     try {
+      setReviewError("");
       const token = localStorage.getItem("token");
       await addReview(token, newReview);
       setNewReview({ rating: 5, comment: "" });
       loadReviews();
     } catch (error) {
-      alert("Failed to add review: " + error.message);
+      setReviewError(error.message || "Unable to add your review.");
     }
   };
 
   const handleUpdateReview = async (id, updatedReview) => {
     try {
+      setReviewError("");
       const token = localStorage.getItem("token");
       await updateReview(token, id, updatedReview);
       setEditingReview(null);
       loadReviews();
     } catch (error) {
-      alert("Failed to update review: " + error.message);
+      setReviewError(error.message || "Unable to update your review.");
     }
   };
 
@@ -93,11 +92,12 @@ export default function FAQ() {
     if (!confirm("Are you sure you want to delete this review?")) return;
     
     try {
+      setReviewError("");
       const token = localStorage.getItem("token");
       await deleteReview(token, id);
       loadReviews();
     } catch (error) {
-      alert("Failed to delete review: " + error.message);
+      setReviewError(error.message || "Unable to delete your review.");
     }
   };
 
@@ -133,10 +133,11 @@ export default function FAQ() {
               <div key={index} className="faq-item">
                 <button 
                   className="faq-question"
+                  aria-expanded={openFAQ === index}
                   onClick={() => setOpenFAQ(openFAQ === index ? null : index)}
                 >
                   {item.question}
-                  <span>{openFAQ === index ? "−" : "+"}</span>
+                  <span aria-hidden="true">{openFAQ === index ? "−" : "+"}</span>
                 </button>
                 {openFAQ === index && (
                   <div className="faq-answer">{item.answer}</div>
@@ -149,6 +150,10 @@ export default function FAQ() {
         {activeTab === "reviews" && (
           <div className="reviews-section">
             <h2>Customer Reviews</h2>
+            {reviewError ? <p className="review-error" role="alert">{reviewError}</p> : null}
+            {!isLoggedIn ? (
+              <p className="review-login"><Link to="/login">Log in</Link> to write a review.</p>
+            ) : null}
             
             {isLoggedIn && (
               <form onSubmit={handleAddReview} className="review-form">
@@ -168,6 +173,8 @@ export default function FAQ() {
                   placeholder="Share your experience..."
                   value={newReview.comment}
                   onChange={(e) => setNewReview({...newReview, comment: e.target.value})}
+                  aria-label="Your review"
+                  maxLength={1000}
                   required
                 />
                 <button type="submit">Post Review</button>
@@ -190,7 +197,7 @@ export default function FAQ() {
                     <>
                       <div className="review-header">
                         <span className="review-author">{review.username}</span>
-                        <span className="review-rating">{"★".repeat(review.rating)}</span>
+                        <span className="review-rating" role="img" aria-label={`${review.rating} out of 5 stars`}>{"★".repeat(review.rating)}</span>
                         <span className="review-date">{new Date(review.createdAt).toLocaleDateString()}</span>
                       </div>
                       <p className="review-comment">{review.comment}</p>

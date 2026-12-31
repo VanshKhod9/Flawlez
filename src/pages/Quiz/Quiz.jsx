@@ -82,6 +82,12 @@ export default function Quiz() {
   const [showResult, setShowResult] = useState(false);
   const [recommendation, setRecommendation] = useState(null);
 
+  const match = products.find((product) => product.name === recommendation?.name);
+
+  const handleShop = () => {
+    navigate(match ? `/product/${match.slug}` : "/home");
+  };
+
   const handleAnswer = (value) => {
     const questionId = quizQuestions[currentQuestion].id;
     const newAnswers = { ...answers, [questionId]: value };
@@ -129,12 +135,14 @@ export default function Quiz() {
       <SearchOverlay products={products} />
       
       <main className="quiz-page">
+        <img className="quiz-jar quiz-jar-left" src="/jar-rose.png" alt="" />
+        <img className="quiz-jar quiz-jar-right" src="/jar-yellow.png" alt="" />
         <div className="quiz-container">
           {!showResult ? (
             <>
               <div className="quiz-header">
-                <h1>Find Your Perfect Coffee</h1>
-                <p>Answer a few questions and we'll recommend the perfect roast for you</p>
+                <h1>Find your perfect coffee</h1>
+                <p>Four quick questions, one roast picked for you.</p>
                 <div className="quiz-progress">
                   <div 
                     className="quiz-progress-bar" 
@@ -151,30 +159,39 @@ export default function Quiz() {
                 <div className="quiz-options">
                   {currentQ.options.map((option, index) => (
                     <button
-                      key={index}
-                      className="quiz-option-btn"
+                      key={`${currentQ.id}-${index}`}
+                      className={`quiz-option-btn ${answers[currentQ.id] === option.value ? "selected" : ""}`}
                       onClick={() => handleAnswer(option.value)}
                     >
                       {option.text}
                     </button>
                   ))}
                 </div>
+                {currentQuestion > 0 ? (
+                  <button
+                    type="button"
+                    className="quiz-back-btn"
+                    onClick={() => setCurrentQuestion(currentQuestion - 1)}
+                  >
+                    ← Previous question
+                  </button>
+                ) : null}
               </div>
             </>
           ) : (
             <div className="quiz-result">
-              <div className="result-icon">☕</div>
-              <h2>Your Perfect Match!</h2>
+              <h2>Your perfect match</h2>
               <div className="recommendation-card">
+                {match?.image ? <img className="result-photo" src={match.image} alt="" /> : null}
                 <h3>{recommendation.name}</h3>
                 <p className="recommendation-description">{recommendation.description}</p>
                 <p className="recommendation-reason">{recommendation.reason}</p>
-                <button className="quiz-shop-btn" onClick={() => navigate("/home")}>
+                <button className="quiz-shop-btn" onClick={handleShop}>
                   Shop {recommendation.name}
                 </button>
               </div>
               <button className="quiz-retry-btn" onClick={resetQuiz}>
-                Take Quiz Again
+                Take the quiz again
               </button>
             </div>
           )}

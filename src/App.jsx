@@ -28,7 +28,7 @@ function App() {
         <Router>
           <ScrollToTop />
           <LoginPopup />
-          <Suspense fallback={<div style={{ padding: "32px" }}>Loading...</div>}>
+          <Suspense fallback={<div className="page-loading" role="status" aria-label="Loading"><img src="/logo-mark.png" alt="" /></div>}>
             <Routes>
               <Route path="/" element={<Navigate to="/home" replace />} />
               <Route path="/signup" element={<Signup />} />

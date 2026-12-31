@@ -1,20 +1,28 @@
 import bcrypt from "bcryptjs";
 import prisma from "../config/prisma.js";
-import { passwordMeetsRequirements, PASSWORD_REQUIREMENTS_MESSAGE } from "../utils/auth.js";
+import {
+  issueAccessToken,
+  passwordMeetsRequirements,
+  PASSWORD_REQUIREMENTS_MESSAGE,
+} from "../utils/auth.js";
+import { cleanText, isValidEmail } from "../utils/validation.js";
 
 const requiredAddressFields = ["full_name", "line1", "city", "state", "postal_code", "country"];
 
 const mapAddressPayload = (payload) => ({
-  label: payload.label || "Default",
-  fullName: payload.full_name,
-  line1: payload.line1,
-  line2: payload.line2 || null,
-  city: payload.city,
-  state: payload.state,
-  postalCode: payload.postal_code,
-  country: payload.country,
-  phone: payload.phone || null,
+  label: cleanText(payload.label, 60) || "Default",
+  fullName: cleanText(payload.full_name, 120),
+  line1: cleanText(payload.line1),
+  line2: cleanText(payload.line2) || null,
+  city: cleanText(payload.city, 100),
+  state: cleanText(payload.state, 100),
+  postalCode: cleanText(payload.postal_code, 20),
+  country: cleanText(payload.country, 100),
+  phone: cleanText(payload.phone, 20) || null,
 });
+
+const findMissingAddressField = (body) =>
+  requiredAddressFields.find((field) => !cleanText(body?.[field]));
 
 const normalizeAddress = (address) => ({
   ...address,
@@ -77,9 +85,7 @@ export const getAccount = async (req, res) => {
 export const addAddress = async (req, res) => {
   try {
     const username = req.user.username;
-    const missingField = requiredAddressFields.find(
-      (field) => !String(req.body[field] || "").trim()
-    );
+    const missingField = findMissingAddressField(req.body);
 
     if (missingField) {
       return res.status(400).json({
@@ -113,6 +119,14 @@ export const updateAddress = async (req, res) => {
 
     if (!address) {
       return res.status(404).json({ message: "Address not found.", success: false });
+    }
+
+    const missingField = findMissingAddressField(req.body);
+    if (missingField) {
+      return res.status(400).json({
+        message: `Missing address field: ${missingField}`,
+        success: false,
+      });
     }
 
     const updated = await prisma.address.update({
@@ -154,7 +168,14 @@ export const deleteAddress = async (req, res) => {
 export const changePassword = async (req, res) => {
   try {
     const username = req.user.username;
-    const { currentPassword, newPassword } = req.body;
+    const { currentPassword, newPassword } = req.body || {};
+
+    if (typeof currentPassword !== "string" || typeof newPassword !== "string") {
+      return res.status(400).json({
+        message: "Current and new password are required.",
+        success: false,
+      });
+    }
 
     if (!passwordMeetsRequirements(newPassword)) {
       return res.status(400).json({
@@ -183,12 +204,18 @@ export const changePassword = async (req, res) => {
 
     const hashedNewPassword = await bcrypt.hash(newPassword, 10);
 
-    await prisma.user.update({
+    const updatedUser = await prisma.user.update({
       where: { username },
       data: { password: hashedNewPassword },
+      select: { username: true, password: true, isAdmin: true },
     });
 
-    res.json({ success: true, message: "Password changed successfully." });
+    // Every older session stops working, so this device gets a fresh one.
+    res.json({
+      success: true,
+      message: "Password changed successfully.",
+      accessToken: issueAccessToken(updatedUser),
+    });
   } catch (error) {
     console.error("Error changing password:", error);
     res.status(500).json({ message: "Server error", success: false });
@@ -213,10 +240,12 @@ export const getSubscriptionStatus = async (req, res) => {
 export const subscribeEmail = async (req, res) => {
   try {
     const username = req.user.username;
-    const { email } = req.body;
+    const email = cleanText(req.body?.email, 254).toLowerCase();
 
-    if (!String(email || "").trim()) {
-      return res.status(400).json({ message: "Email is required.", success: false });
+    if (!isValidEmail(email)) {
+      return res
+        .status(400)
+        .json({ message: "Please enter a valid email address.", success: false });
     }
 
     await prisma.emailSubscription.upsert({

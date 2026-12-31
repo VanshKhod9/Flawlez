@@ -44,8 +44,22 @@ export const parsePrice = (value) => {
   return 0;
 };
 
+// Constant-time comparison, so response timing reveals nothing about the signature.
+const signatureMatches = (payload, signature, secret) => {
+  if (typeof signature !== "string") return false;
+
+  const expected = crypto.createHmac("sha256", secret).update(payload).digest("hex");
+  const expectedBuffer = Buffer.from(expected);
+  const receivedBuffer = Buffer.from(signature);
+
+  return (
+    expectedBuffer.length === receivedBuffer.length &&
+    crypto.timingSafeEqual(expectedBuffer, receivedBuffer)
+  );
+};
+
 export const verifyRazorpaySignature = ({ orderId, paymentId, signature, secret }) =>
-  crypto.createHmac("sha256", secret).update(`${orderId}|${paymentId}`).digest("hex") === signature;
+  signatureMatches(`${orderId}|${paymentId}`, signature, secret);
 
 export const verifyWebhookSignature = ({ body, signature, secret }) =>
-  crypto.createHmac("sha256", secret).update(body).digest("hex") === signature;
+  signatureMatches(body, signature, secret);

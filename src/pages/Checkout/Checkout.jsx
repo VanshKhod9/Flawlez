@@ -10,15 +10,34 @@ import {
 } from "../../api";
 import Navbar from "../../component/Navbar";
 import SubNavbar from "../../component/Subnavbar";
+import CartPopup from "../../component/Cartpopup";
+import SearchOverlay from "../../component/Searchoverlay";
 import Footer from "../../component/Footer";
+import { useProducts } from "../../context/ProductContext";
 import "./Checkout.css";
 
 const FRONTEND_RAZORPAY_KEY_ID = import.meta.env.VITE_RAZORPAY_KEY_ID || "";
-const FALLBACK_CART_IMAGE = "/Flawlez5.png";
+const FALLBACK_CART_IMAGE = "/logo-mark.png";
+
+// The server looks up names, prices and photos itself, so only the choices are sent.
+const toOrderLines = (cart) =>
+  cart.map(({ id, productId, slug, name, quantity, selectedGrind }) => ({
+    id,
+    productId,
+    slug,
+    name,
+    quantity,
+    selectedGrind,
+  }));
+
+// Orders keep the street address as one line, so include the flat or floor from line 2.
+const toStreetAddress = ({ line1, line2 }) =>
+  [line1, line2].map((line) => String(line || "").trim()).filter(Boolean).join(", ");
 
 export default function Checkout() {
   const { cart, isLoggedIn } = useContext(CartContext);
   const navigate = useNavigate();
+  const { products } = useProducts();
   const [loading, setLoading] = useState(false);
   const [isRazorpayReady, setIsRazorpayReady] = useState(false);
   const [gatewayMessage, setGatewayMessage] = useState("");
@@ -63,7 +82,7 @@ export default function Checkout() {
         if (!token) return;
 
         const accountData = await getAccount(token);
-        const accountEmail = accountData.user?.email || accountData.user?.username || "";
+        const accountEmail = accountData.user?.email || "";
 
         setFormData((current) => ({
           ...current,
@@ -78,7 +97,7 @@ export default function Checkout() {
             fullName: firstAddress.full_name || "",
             email: accountEmail,
             mobileNumber: firstAddress.phone || "",
-            address: firstAddress.line1 || "",
+            address: toStreetAddress(firstAddress),
             city: firstAddress.city || "",
             state: firstAddress.state || "",
             zipCode: firstAddress.postal_code || "",
@@ -132,6 +151,12 @@ export default function Checkout() {
     [cart]
   );
 
+  // Changing the cart changes the discount, so the coupon has to be applied again.
+  useEffect(() => {
+    setCouponDetails(null);
+    setCouponMessage("");
+  }, [subtotal]);
+
   const discountAmount = couponDetails?.pricing?.discountAmount || 0;
   const total = Math.max(0, (couponDetails?.pricing?.total ?? subtotal));
 
@@ -149,7 +174,7 @@ export default function Checkout() {
       ...current,
       fullName: address.full_name || "",
       mobileNumber: address.phone || "",
-      address: address.line1 || "",
+      address: toStreetAddress(address),
       city: address.city || "",
       state: address.state || "",
       zipCode: address.postal_code || "",
@@ -171,7 +196,7 @@ export default function Checkout() {
       const token = localStorage.getItem("token");
       const response = await validateCoupon(token, {
         couponCode,
-        cart,
+        cart: toOrderLines(cart),
       });
 
       setCouponDetails(response);
@@ -197,7 +222,7 @@ export default function Checkout() {
       const token = localStorage.getItem("token");
       const checkoutData = {
         ...formData,
-        cart,
+        cart: toOrderLines(cart),
         couponCode: couponCode.trim() || undefined,
       };
 
@@ -251,11 +276,12 @@ export default function Checkout() {
         },
         modal: {
           ondismiss: async () => {
+            setLoading(false);
+            setCheckoutMessage("Payment was not completed. Your cart is still here whenever you’re ready.");
             await recordPaymentFailure(token, {
               orderId: response.orderId,
               reason: "Customer closed Razorpay before completing payment.",
-            });
-            setLoading(false);
+            }).catch((error) => console.error("Could not record the closed payment:", error));
           },
         },
       };
@@ -263,16 +289,16 @@ export default function Checkout() {
       const razorpayInstance = new window.Razorpay(options);
 
       razorpayInstance.on("payment.failed", async (paymentError) => {
+        setCheckoutError(paymentError.error?.description || "Payment failed. Please try again.");
+        setLoading(false);
         await recordPaymentFailure(token, {
           orderId: response.orderId,
           reason: paymentError.error?.description || "Payment failed",
-        });
-        setCheckoutError(paymentError.error?.description || "Payment failed. Please try again.");
-        setLoading(false);
+        }).catch((error) => console.error("Could not record the failed payment:", error));
       });
 
       razorpayInstance.open();
-      setCheckoutMessage("Redirecting you to secure payment...");
+      setCheckoutMessage("Opening secure payment...");
     } catch (error) {
       setCheckoutError(error.message || "Unable to start checkout.");
       setLoading(false);
@@ -287,58 +313,52 @@ export default function Checkout() {
     <>
       <Navbar />
       <SubNavbar />
+      <CartPopup />
+      <SearchOverlay products={products} />
       <div className="checkout-container">
         <div className="checkout-wrapper">
           <div className="checkout-form-section">
-            <div className="checkout-header-row">
-              <div>
-                <span className="checkout-kicker">Secure checkout</span>
-                <h2>Deliver great coffee, fast</h2>
-              </div>
-              <div className="checkout-trust-row">
-                <span>Razorpay secured</span>
-                <span>Fresh roast dispatch</span>
-              </div>
-            </div>
+            <h1>Where should we send it?</h1>
 
             {savedAddresses.length > 0 ? (
               <div className="saved-addresses-section">
-                <label>Use saved address</label>
+                <h2>Use a saved address</h2>
                 <div className="address-selector">
                   {savedAddresses.map((address) => (
                     <button
                       key={address.id}
                       type="button"
                       className={`address-option ${selectedAddressId === address.id ? "selected" : ""}`}
+                      aria-pressed={selectedAddressId === address.id}
                       onClick={() => handleAddressSelect(address)}
                     >
                       <strong>{address.label || "Default"}</strong>
                       <span>
-                        {address.line1}, {address.city}, {address.state}
+                        {toStreetAddress(address)}, {address.city}, {address.state}
                       </span>
                     </button>
                   ))}
                 </div>
-                <hr className="address-divider" />
               </div>
             ) : null}
 
             <form onSubmit={handleSubmit} className="checkout-form">
+              <h2>Delivery details</h2>
               <div className="form-group">
-                <label>Full Name *</label>
-                <input type="text" name="fullName" value={formData.fullName} onChange={handleInputChange} required />
+                <label htmlFor="checkout-fullName">Full Name *</label>
+                <input type="text" id="checkout-fullName" name="fullName" autoComplete="name" value={formData.fullName} onChange={handleInputChange} required />
               </div>
 
               <div className="form-row">
                 <div className="form-group">
-                  <label>Email Address *</label>
-                  <input type="email" name="email" value={formData.email} onChange={handleInputChange} required />
+                  <label htmlFor="checkout-email">Email Address *</label>
+                  <input type="email" id="checkout-email" name="email" autoComplete="email" value={formData.email} onChange={handleInputChange} required />
                 </div>
                 <div className="form-group">
-                  <label>Mobile Number *</label>
+                  <label htmlFor="checkout-mobileNumber">Mobile Number *</label>
                   <input
                     type="tel"
-                    name="mobileNumber"
+                    id="checkout-mobileNumber" name="mobileNumber" autoComplete="tel"
                     value={formData.mobileNumber}
                     onChange={handleInputChange}
                     required
@@ -347,69 +367,50 @@ export default function Checkout() {
               </div>
 
               <div className="form-group">
-                <label>Address *</label>
-                <input type="text" name="address" value={formData.address} onChange={handleInputChange} required />
+                <label htmlFor="checkout-address">Address *</label>
+                <input type="text" id="checkout-address" name="address" autoComplete="street-address" value={formData.address} onChange={handleInputChange} required />
               </div>
 
               <div className="form-row">
                 <div className="form-group">
-                  <label>City *</label>
-                  <input type="text" name="city" value={formData.city} onChange={handleInputChange} required />
+                  <label htmlFor="checkout-city">City *</label>
+                  <input type="text" id="checkout-city" name="city" autoComplete="address-level2" value={formData.city} onChange={handleInputChange} required />
                 </div>
                 <div className="form-group">
-                  <label>State *</label>
-                  <input type="text" name="state" value={formData.state} onChange={handleInputChange} required />
+                  <label htmlFor="checkout-state">State *</label>
+                  <input type="text" id="checkout-state" name="state" autoComplete="address-level1" value={formData.state} onChange={handleInputChange} required />
                 </div>
               </div>
 
               <div className="form-row">
                 <div className="form-group">
-                  <label>Zip Code *</label>
-                  <input type="text" name="zipCode" value={formData.zipCode} onChange={handleInputChange} required />
+                  <label htmlFor="checkout-zipCode">PIN Code *</label>
+                  <input type="text" id="checkout-zipCode" name="zipCode" autoComplete="postal-code" value={formData.zipCode} onChange={handleInputChange} required />
                 </div>
                 <div className="form-group">
-                  <label>Country *</label>
-                  <input type="text" name="country" value={formData.country} onChange={handleInputChange} required />
+                  <label htmlFor="checkout-country">Country *</label>
+                  <input type="text" id="checkout-country" name="country" autoComplete="country-name" value={formData.country} onChange={handleInputChange} required />
                 </div>
-              </div>
-
-              <div className="coupon-panel">
-                <div className="coupon-copy">
-                  <h3>Have a coupon?</h3>
-                  <p>Apply live and review the exact discount before you pay.</p>
-                </div>
-                <div className="coupon-input-row">
-                  <input
-                    type="text"
-                    value={couponCode}
-                    onChange={(event) => setCouponCode(event.target.value.toUpperCase())}
-                    placeholder="Enter coupon code"
-                  />
-                  <button type="button" className="secondary-inline-btn" onClick={handleApplyCoupon} disabled={couponLoading}>
-                    {couponLoading ? "Checking..." : "Apply"}
-                  </button>
-                </div>
-                {couponMessage ? <p className="inline-feedback">{couponMessage}</p> : null}
               </div>
 
               {gatewayMessage ? <p className="checkout-warning">{gatewayMessage}</p> : null}
               {checkoutMessage ? <p className="inline-feedback">{checkoutMessage}</p> : null}
-              {checkoutError ? <p className="checkout-warning">{checkoutError}</p> : null}
+              {checkoutError ? <p className="checkout-warning" role="alert">{checkoutError}</p> : null}
 
               <button type="submit" className="checkout-submit-btn" disabled={loading || !isRazorpayReady}>
-                {loading ? "Processing..." : "Proceed to Secure Payment"}
+                {loading ? "Processing..." : `Pay ₹${total.toFixed(2)}`}
               </button>
             </form>
           </div>
 
           <aside className="checkout-summary-section">
-            <h3>Order Summary</h3>
+            <h2>Your order</h2>
             <div className="order-items">
               {cart.map((item, index) => (
                 <div key={`${item.id || item.slug}-${index}`} className="order-item">
                   <img src={getOrderItemImage(item)} alt={item.name} loading="lazy" />
                   <div className="order-item-details">
-                    <h4>{item.name}</h4>
+                    <h3>{item.name}</h3>
                     <p>
                       {[item.selectedWeight || item.weight || item.selectedSize, item.selectedGrind || "Whole Bean"]
                         .filter(Boolean)
@@ -422,6 +423,29 @@ export default function Checkout() {
                   </div>
                 </div>
               ))}
+            </div>
+
+            <div className="coupon-panel">
+              <label htmlFor="checkout-coupon">Have a coupon?</label>
+              <div className="coupon-input-row">
+                <input
+                  type="text"
+                  id="checkout-coupon"
+                  value={couponCode}
+                  onChange={(event) => setCouponCode(event.target.value.toUpperCase())}
+                  placeholder="Enter coupon code"
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      handleApplyCoupon();
+                    }
+                  }}
+                />
+                <button type="button" className="secondary-inline-btn" onClick={handleApplyCoupon} disabled={couponLoading}>
+                  {couponLoading ? "Checking..." : "Apply"}
+                </button>
+              </div>
+              {couponMessage ? <p className={couponDetails ? "inline-feedback" : "checkout-warning"} role="status">{couponMessage}</p> : null}
             </div>
 
             <div className="price-breakdown">
@@ -439,11 +463,9 @@ export default function Checkout() {
               </div>
             </div>
 
-            <div className="checkout-benefits">
-              <div>Freshly roasted in small batches</div>
-              <div>Secure UPI, cards, netbanking via Razorpay</div>
-              <div>Order support and tracking from your account</div>
-            </div>
+            <p className="checkout-assurance">
+              Pay by UPI, card or netbanking. Payments are secured by Razorpay.
+            </p>
           </aside>
         </div>
       </div>

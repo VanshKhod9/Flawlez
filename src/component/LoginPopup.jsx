@@ -1,20 +1,30 @@
 import React, { useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import { CartContext } from "../context/Cartcontext";
+import useOverlay from "../utils/useOverlay";
 import "./LoginPopup.css";
 
 export default function LoginPopup() {
   const { isLoginPopupOpen, setIsLoginPopupOpen } = useContext(CartContext);
   const navigate = useNavigate();
+  const close = () => setIsLoginPopupOpen(false);
+  const popupRef = useOverlay(isLoginPopupOpen, close);
 
   if (!isLoginPopupOpen) return null;
 
   return (
-    <div className="login-popup-overlay">
-      <div className="login-popup">
-        <button className="close-btn" onClick={() => setIsLoginPopupOpen(false)}>×</button>
-        <h2>Login Required</h2>
-        <p>Please log in or create an account to continue with checkout and saved cart actions.</p>
+    <div className="login-popup-overlay" onClick={close}>
+      <div
+        ref={popupRef}
+        className="login-popup"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="login-popup-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <button className="close-btn" onClick={close} aria-label="Close">×</button>
+        <h2 id="login-popup-title">Log in to check out</h2>
+        <p>Your cart is saved. Log in or create an account to place your order and track it.</p>
         <div className="login-popup-buttons">
           <button 
             className="login-btn"
@@ -23,7 +33,7 @@ export default function LoginPopup() {
               navigate("/login");
             }}
           >
-            Login
+            Log In
           </button>
           <button 
             className="signup-btn"

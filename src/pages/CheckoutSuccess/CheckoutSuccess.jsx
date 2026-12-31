@@ -1,19 +1,24 @@
-import React, { useEffect, useState, useContext } from "react";
+import React, { useEffect, useRef, useState, useContext } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CartContext } from "../../context/Cartcontext";
 import { getOrderById } from "../../api";
 import Navbar from "../../component/Navbar";
 import SubNavbar from "../../component/Subnavbar";
+import CartPopup from "../../component/Cartpopup";
+import SearchOverlay from "../../component/Searchoverlay";
 import Footer from "../../component/Footer";
+import { useProducts } from "../../context/ProductContext";
 import "./CheckoutSuccess.css";
 
 export default function CheckoutSuccess() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { products } = useProducts();
   const { clearCart } = useContext(CartContext);
   const orderId = searchParams.get("orderId");
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
+  const clearCartRef = useRef(clearCart);
 
   useEffect(() => {
     if (!orderId) {
@@ -33,8 +38,8 @@ export default function CheckoutSuccess() {
             shipping_address: data.order.shippingAddress || data.order.shipping_address || null,
           });
 
-          if (data.order.payment_status === "paid" || data.order.payment_status === "pending") {
-            clearCart();
+          if (data.order.payment_status === "paid") {
+            clearCartRef.current();
           }
         }
       } catch (error) {
@@ -45,7 +50,7 @@ export default function CheckoutSuccess() {
     };
 
     fetchOrder();
-  }, [orderId, navigate, clearCart]);
+  }, [orderId, navigate]);
 
   if (loading) {
     return (
@@ -54,21 +59,33 @@ export default function CheckoutSuccess() {
         <SubNavbar />
         <div className="checkout-success-container">
           <div className="checkout-success-content">
-            <h2>Loading...</h2>
+            <h1 role="status">Loading your order...</h1>
           </div>
         </div>
       </>
     );
   }
 
+  const isPaid = order?.payment_status === "paid";
+  const heading = isPaid
+    ? "Thank you, your order is placed"
+    : order?.payment_status === "failed"
+      ? "Your payment did not go through"
+      : order
+        ? "We’re confirming your payment"
+        : "We couldn’t load this order";
+
   return (
     <>
       <Navbar />
       <SubNavbar />
+      <CartPopup />
+      <SearchOverlay products={products} />
       <div className="checkout-success-container">
+        <div className="checkout-success-photo" aria-hidden="true" />
         <div className="checkout-success-content">
-          <div className="success-icon">✓</div>
-          <h2>Order Placed Successfully!</h2>
+          {isPaid ? <div className="success-icon" aria-hidden="true">✓</div> : null}
+          <h1>{heading}</h1>
           {order ? (
             <>
               <p className="order-id">Order ID: #{order.id}</p>
@@ -79,7 +96,7 @@ export default function CheckoutSuccess() {
               </p>
               {order.shipping_address && (
                 <div className="order-shipping">
-                  <h4>Shipping to</h4>
+                  <h2>Shipping to</h2>
                   <p>{order.shipping_address.fullName}</p>
                   <p>
                     {order.shipping_address.address}, {order.shipping_address.city},{" "}
@@ -91,11 +108,14 @@ export default function CheckoutSuccess() {
               )}
             </>
           ) : (
-            <p className="order-status">We could not find your order details. Please contact support.</p>
+            <p className="order-status">Check your order history, or write to support@flawlez.com if you were charged.</p>
           )}
           <div className="success-actions">
             <button onClick={() => navigate("/home")} className="continue-shopping-btn">
               Continue Shopping
+            </button>
+            <button onClick={() => navigate("/account")} className="view-orders-btn">
+              View my orders
             </button>
           </div>
         </div>

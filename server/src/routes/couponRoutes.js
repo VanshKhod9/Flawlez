@@ -7,10 +7,11 @@ import {
 } from "../controllers/couponController.js";
 import { validateCoupon } from "../controllers/orderController.js";
 import { requireAdmin, verifyToken } from "../middleware/auth.js";
+import { checkoutLimiter } from "../middleware/rateLimit.js";
 
 const router = express.Router();
 
-router.post("/coupons/validate", verifyToken, validateCoupon);
+router.post("/coupons/validate", verifyToken, checkoutLimiter, validateCoupon);
 
 router.get("/admin/coupons", verifyToken, requireAdmin, listAdminCoupons);
 router.post("/admin/coupons", verifyToken, requireAdmin, createCoupon);

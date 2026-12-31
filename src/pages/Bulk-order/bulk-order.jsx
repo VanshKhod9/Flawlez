@@ -89,9 +89,12 @@ export default function BulkOrder() {
       <CartPopup />
       <SearchOverlay products={products} />
       <main className="bulk-page">
-        <section className="bulk-hero">
-          <div className="bulk-hero-content">
-            <span className="bulk-kicker">Flawlez Wholesale</span>
+        <section className="photo-hero">
+          <img
+            src="/hero-showcase/flawlez-showcase-1.jpg"
+            alt="A jar of Flawlez Classic Roast surrounded by coffee beans"
+          />
+          <div className="photo-hero-copy">
             <h1>Wholesale coffee, roasted just for you</h1>
             <p>
               Partner with our roasting team for consistent quality, flexible profiles, and training
@@ -157,6 +160,7 @@ export default function BulkOrder() {
                 <input
                   type="text"
                   name="company"
+                  autoComplete="organization"
                   value={formData.company}
                   onChange={handleChange}
                   required
@@ -167,6 +171,7 @@ export default function BulkOrder() {
                 <input
                   type="text"
                   name="contactPerson"
+                  autoComplete="name"
                   value={formData.contactPerson}
                   onChange={handleChange}
                   required
@@ -177,6 +182,7 @@ export default function BulkOrder() {
                 <input
                   type="email"
                   name="email"
+                  autoComplete="email"
                   value={formData.email}
                   onChange={handleChange}
                   required
@@ -187,6 +193,7 @@ export default function BulkOrder() {
                 <input
                   type="tel"
                   name="phone"
+                  autoComplete="tel"
                   value={formData.phone}
                   onChange={handleChange}
                   required
@@ -235,9 +242,9 @@ export default function BulkOrder() {
             <button type="submit" className="bulk-submit-btn" disabled={isSubmitting}>
               {isSubmitting ? "Sending details..." : "Request a call back"}
             </button>
-            {submitError ? <p className="form-error">{submitError}</p> : null}
+            {submitError ? <p className="form-error" role="alert">{submitError}</p> : null}
             {submitted && (
-              <p className="form-success">
+              <p className="form-success" role="status">
                 Thank you! We&apos;ll get back to you within one business day.
               </p>
             )}

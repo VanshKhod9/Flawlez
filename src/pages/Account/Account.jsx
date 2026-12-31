@@ -39,7 +39,7 @@ const passwordMeetsRequirements = (value) =>
   /[^A-Za-z0-9]/.test(value);
 
 export default function Account() {
-  const { logout } = useContext(CartContext);
+  const { logout, setSessionFromToken } = useContext(CartContext);
   const navigate = useNavigate();
   const { products } = useProducts();
   const [loading, setLoading] = useState(true);
@@ -218,7 +218,8 @@ export default function Account() {
       });
       if (!response.success) throw new Error(response.message || "Unable to update password");
 
-      setPasswordMessage("Password updated successfully");
+      if (response.accessToken) setSessionFromToken(response.accessToken);
+      setPasswordMessage("Password updated. Other devices have been signed out.");
       setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
     } catch (err) {
       console.error("Password update error", err);
@@ -246,6 +247,10 @@ export default function Account() {
         (Number(String(item?.price ?? "").replace(/[^0-9.]/g, "")) || 0)
     );
 
+  // Orders don't store a photo, so borrow the one on the matching product.
+  const getItemImage = (item) =>
+    products.find((product) => product.name === item?.name)?.image || "/logo-mark.png";
+
   // ✅ Clean logout
   const handleLogout = () => {
     logout();
@@ -256,25 +261,15 @@ export default function Account() {
   const user = account.user || {};
   const displayName =
     [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || user.username || "Flawlez Member";
-  const initials =
-    displayName
-      .split(/\s+/)
-      .map((part) => part?.[0]?.toUpperCase())
-      .filter(Boolean)
-      .slice(0, 2)
-      .join("") || "F";
-  const totalSpent = account.orders.reduce((sum, order) => sum + Number(order.total || 0), 0);
-  const latestOrder = account.orders[0] || null;
-  const primaryAddress = account.addresses[0] || null;
+  const totalSpent = account.orders
+    .filter((order) => order.payment_status === "paid")
+    .reduce((sum, order) => sum + Number(order.total || 0), 0);
   const memberSince = user.createdAt
     ? new Date(user.createdAt).toLocaleDateString("en-IN", {
         month: "short",
         year: "numeric",
       })
     : "Recently joined";
-  const locationLabel = primaryAddress
-    ? [primaryAddress.city, primaryAddress.state].filter(Boolean).join(", ")
-    : "India";
 
   return (
     <>
@@ -290,84 +285,55 @@ export default function Account() {
           <div className="account-error">{error}</div>
         ) : (
           <div className="account-shell">
-            <header className="account-hero">
-              <div className="account-hero-copy">
-                <span className="account-kicker">Flawlez Account</span>
+            <header className="photo-hero account-hero">
+              <img src="/hero-showcase/flawlez-showcase-3.jpg" alt="" />
+              <div className="photo-hero-copy">
                 <h1>{displayName}</h1>
-                <p>
-                  Keep your orders, delivery details, and account security organized from one calm
-                  dashboard.
+                <p className="account-contact">
+                  {[`@${user.username}`, user.email, user.phone].filter(Boolean).map((detail) => (
+                    <span key={detail}>{detail}</span>
+                  ))}
                 </p>
-
-                <div className="account-hero-meta">
-                  <span className="account-meta-pill">@{user.username}</span>
-                  {user.email ? <span className="account-meta-pill">{user.email}</span> : null}
-                  {user.phone ? <span className="account-meta-pill">{user.phone}</span> : null}
-                </div>
-              </div>
-
-              <div className="account-hero-card">
-                <div className="account-avatar">{initials}</div>
-                <div className="account-hero-card-copy">
-                  <span className="account-card-label">Member since</span>
-                  <strong>{memberSince}</strong>
-                  <span>{user.isAdmin ? "Admin access enabled" : "Customer account active"}</span>
-                </div>
-                <div className="account-hero-actions">
-                  <button className="primary-btn" onClick={() => navigate("/home")}>
-                    Shop Coffee
-                  </button>
-                  <button className="account-logout" onClick={handleLogout}>
-                    Log Out
-                  </button>
-                </div>
+                <dl className="account-stats">
+                  <div>
+                    <dt>Orders</dt>
+                    <dd>{account.orders.length}</dd>
+                  </div>
+                  <div>
+                    <dt>Total spent</dt>
+                    <dd>{formatCurrency(totalSpent)}</dd>
+                  </div>
+                  <div>
+                    <dt>Member since</dt>
+                    <dd>{memberSince}</dd>
+                  </div>
+                </dl>
               </div>
             </header>
 
-            <section className="account-stats">
-              <article className="account-stat-card">
-                <span className="account-stat-label">Total orders</span>
-                <strong>{account.orders.length}</strong>
-                <span>
-                  {latestOrder
-                    ? `Latest on ${new Date(latestOrder.created_at).toLocaleDateString("en-IN", {
-                        day: "numeric",
-                        month: "short",
-                      })}`
-                    : "No orders yet"}
-                </span>
-              </article>
-              <article className="account-stat-card">
-                <span className="account-stat-label">Total spent</span>
-                <strong>{formatCurrency(totalSpent)}</strong>
-                <span>Across every Flawlez purchase so far</span>
-              </article>
-              <article className="account-stat-card">
-                <span className="account-stat-label">Saved addresses</span>
-                <strong>{account.addresses.length}</strong>
-                <span>{primaryAddress ? locationLabel : "Add your primary delivery location"}</span>
-              </article>
-              <article className="account-stat-card">
-                <span className="account-stat-label">Current status</span>
-                <strong>{user.isAdmin ? "Admin" : "Active"}</strong>
-                <span>{latestOrder ? formatStatus(latestOrder.payment_status) : "Ready to shop"}</span>
-              </article>
-            </section>
+            <nav className="account-nav" aria-label="Account">
+              <div>
+                <a href="#order-history">Orders</a>
+                <a href="#addresses">Addresses</a>
+                <a href="#password">Password</a>
+                {user.isAdmin ? (
+                  <button type="button" onClick={() => navigate("/admin")}>
+                    Admin dashboard
+                  </button>
+                ) : null}
+                <button type="button" className="account-logout" onClick={handleLogout}>
+                  Log out
+                </button>
+              </div>
+            </nav>
 
-            <section className="account-panels">
-              <div className="account-panel account-orders-panel" id="order-history">
-                <div className="account-panel-head">
-                  <div>
-                    <span className="account-section-kicker">Orders</span>
-                    <h2>Order History</h2>
-                    <p>Review past purchases, totals, and delivery progress.</p>
-                  </div>
-                </div>
+            <section className="account-section" id="order-history">
+              <h2>Your orders</h2>
 
                 {account.orders.length === 0 ? (
                   <div className="account-empty-state">
-                    <p className="account-empty">You haven&apos;t placed any orders yet.</p>
-                    <button className="secondary-btn account-ghost-btn" onClick={() => navigate("/home")}>
+                    <p className="account-empty">No orders yet. Your first jar will show up here.</p>
+                    <button className="primary-btn" onClick={() => navigate("/home")}>
                       Explore coffees
                     </button>
                   </div>
@@ -392,20 +358,10 @@ export default function Account() {
                           <span className="order-date">{formatDate(order.created_at)}</span>
                         </div>
 
-                        <div className="order-card-summary">
-                          <div>
-                            <span className="order-summary-label">Total paid</span>
-                            <strong>{formatCurrency(order.total)}</strong>
-                          </div>
-                          <div>
-                            <span className="order-summary-label">Items</span>
-                            <strong>{order.items.length}</strong>
-                          </div>
-                        </div>
-
                         <div className="order-items">
                           {order.items.map((item, index) => (
                             <div className="order-item" key={`${order.id}-${index}`}>
+                              <img src={getItemImage(item)} alt="" loading="lazy" />
                               <div>
                                 <span className="order-item-name">{item.name}</span>
                                 <span className="order-item-meta">
@@ -417,223 +373,170 @@ export default function Account() {
                             </div>
                           ))}
                         </div>
+                        <p className="order-card-total">
+                          <span>{order.payment_status === "paid" ? "Total paid" : "Order total"}</span>
+                          <strong>{formatCurrency(order.total)}</strong>
+                        </p>
                       </article>
                     ))}
                   </div>
                 )}
-              </div>
-
-              <aside className="account-panel account-overview-panel" id="account-details">
-                <div className="account-panel-head">
-                  <div>
-                    <span className="account-section-kicker">Profile</span>
-                    <h2>Account Overview</h2>
-                    <p>Your identity, contact details, and shortcuts in one place.</p>
-                  </div>
-                </div>
-
-                <div className="account-detail-grid">
-                  <div className="account-detail-card">
-                    <span className="account-detail-label">Username</span>
-                    <strong>{user.username}</strong>
-                  </div>
-                  <div className="account-detail-card">
-                    <span className="account-detail-label">Email</span>
-                    <strong>{user.email || "Add one via Google login later"}</strong>
-                  </div>
-                  <div className="account-detail-card">
-                    <span className="account-detail-label">Phone</span>
-                    <strong>{user.phone || "Not available"}</strong>
-                  </div>
-                  <div className="account-detail-card">
-                    <span className="account-detail-label">Primary region</span>
-                    <strong>{locationLabel}</strong>
-                  </div>
-                </div>
-
-                <div className="account-links-card">
-                  <span className="account-section-kicker">Quick actions</span>
-                  <div className="account-links">
-                    <a href="#addresses">Manage addresses ({account.addresses.length})</a>
-                    <a href="#password">Update password</a>
-                    <button className="link-btn" onClick={() => navigate("/home")}>
-                      Continue shopping
-                    </button>
-                    {user.isAdmin ? (
-                      <button className="link-btn" onClick={() => navigate("/admin")}>
-                        Open Admin Dashboard
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              </aside>
             </section>
 
-            <section className="account-grid" id="addresses">
-              <div className="account-panel">
-                <div className="account-panel-head">
-                  <div>
-                    <span className="account-section-kicker">Delivery</span>
-                    <h3>{editingAddressId ? "Edit Address" : "Add Address"}</h3>
-                    <p>Keep checkout fast by saving complete address details here.</p>
-                  </div>
-                  {editingAddressId && (
-                    <button className="link-btn" onClick={resetAddressForm}>
-                      Cancel edit
-                    </button>
+            <section className="account-section" id="addresses">
+              <h2>Saved addresses</h2>
+              <div className="account-grid">
+                <div className="address-list">
+
+                  {account.addresses.length === 0 ? (
+                    <p className="account-empty">No saved addresses yet.</p>
+                  ) : (
+                    <div className="address-cards">
+                      {account.addresses.map((address) => (
+                        <article className="address-card" key={address.id}>
+                          <div className="address-card-header">
+                            <span className="address-label">{address.label}</span>
+                            <div className="address-actions">
+                              <button className="link-btn" onClick={() => handleEditAddress(address)}>
+                                Edit
+                              </button>
+                              <button className="link-btn" onClick={() => handleDeleteAddress(address.id)}>
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+                          <p className="address-name">{address.full_name}</p>
+                          <p>{address.line1}</p>
+                          {address.line2 && <p>{address.line2}</p>}
+                          <p>
+                            {address.city}, {address.state} {address.postal_code}
+                          </p>
+                          <p>{address.country}</p>
+                          {address.phone && <p>Phone: {address.phone}</p>}
+                        </article>
+                      ))}
+                    </div>
                   )}
                 </div>
 
-                <form className="address-form" onSubmit={handleAddressSubmit}>
-                  <div className="form-row">
-                    <label>
-                      Label
-                      <input
-                        type="text"
-                        name="label"
-                        value={addressForm.label}
-                        onChange={handleAddressChange}
-                      />
-                    </label>
-                    <label>
-                      Full Name*
-                      <input
-                        type="text"
-                        name="full_name"
-                        value={addressForm.full_name}
-                        onChange={handleAddressChange}
-                        required
-                      />
-                    </label>
+                <div className="address-form-panel">
+                  <div className="address-form-head">
+                    <h3>{editingAddressId ? "Edit address" : "Add an address"}</h3>
+                    {editingAddressId ? (
+                      <button type="button" className="link-btn" onClick={resetAddressForm}>
+                        Cancel edit
+                      </button>
+                    ) : null}
                   </div>
-                  <label>
-                    Address Line 1*
-                    <input
-                      type="text"
-                      name="line1"
-                      value={addressForm.line1}
-                      onChange={handleAddressChange}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Address Line 2
-                    <input
-                      type="text"
-                      name="line2"
-                      value={addressForm.line2}
-                      onChange={handleAddressChange}
-                    />
-                  </label>
-                  <div className="form-row">
-                    <label>
-                      City*
-                      <input
-                        type="text"
-                        name="city"
-                        value={addressForm.city}
-                        onChange={handleAddressChange}
-                        required
-                      />
-                    </label>
-                    <label>
-                      State*
-                      <input
-                        type="text"
-                        name="state"
-                        value={addressForm.state}
-                        onChange={handleAddressChange}
-                        required
-                      />
-                    </label>
-                  </div>
-                  <div className="form-row">
-                    <label>
-                      Postal Code*
-                      <input
-                        type="text"
-                        name="postal_code"
-                        value={addressForm.postal_code}
-                        onChange={handleAddressChange}
-                        required
-                      />
-                    </label>
-                    <label>
-                      Country*
-                      <input
-                        type="text"
-                        name="country"
-                        value={addressForm.country}
-                        onChange={handleAddressChange}
-                        required
-                      />
-                    </label>
-                  </div>
-                  <label>
-                    Phone
-                    <input
-                      type="tel"
-                      name="phone"
-                      value={addressForm.phone}
-                      onChange={handleAddressChange}
-                    />
-                  </label>
 
-                  <button type="submit" className="primary-btn">
-                    {editingAddressId ? "Update address" : "Save address"}
-                  </button>
-                  {addressMessage && <p className="form-feedback">{addressMessage}</p>}
-                </form>
-              </div>
+                  <form className="address-form" onSubmit={handleAddressSubmit}>
+                    <div className="form-row">
+                      <label>
+                        Label
+                        <input
+                          type="text"
+                          name="label"
+                          value={addressForm.label}
+                          onChange={handleAddressChange}
+                        />
+                      </label>
+                      <label>
+                        Full Name*
+                        <input
+                          type="text"
+                          name="full_name"
+                          value={addressForm.full_name}
+                          onChange={handleAddressChange}
+                          required
+                        />
+                      </label>
+                    </div>
+                    <label>
+                      Address Line 1*
+                      <input
+                        type="text"
+                        name="line1"
+                        value={addressForm.line1}
+                        onChange={handleAddressChange}
+                        required
+                      />
+                    </label>
+                    <label>
+                      Address Line 2
+                      <input
+                        type="text"
+                        name="line2"
+                        value={addressForm.line2}
+                        onChange={handleAddressChange}
+                      />
+                    </label>
+                    <div className="form-row">
+                      <label>
+                        City*
+                        <input
+                          type="text"
+                          name="city"
+                          value={addressForm.city}
+                          onChange={handleAddressChange}
+                          required
+                        />
+                      </label>
+                      <label>
+                        State*
+                        <input
+                          type="text"
+                          name="state"
+                          value={addressForm.state}
+                          onChange={handleAddressChange}
+                          required
+                        />
+                      </label>
+                    </div>
+                    <div className="form-row">
+                      <label>
+                        Postal Code*
+                        <input
+                          type="text"
+                          name="postal_code"
+                          value={addressForm.postal_code}
+                          onChange={handleAddressChange}
+                          required
+                        />
+                      </label>
+                      <label>
+                        Country*
+                        <input
+                          type="text"
+                          name="country"
+                          value={addressForm.country}
+                          onChange={handleAddressChange}
+                          required
+                        />
+                      </label>
+                    </div>
+                    <label>
+                      Phone
+                      <input
+                        type="tel"
+                        name="phone"
+                        value={addressForm.phone}
+                        onChange={handleAddressChange}
+                      />
+                    </label>
 
-              <div className="account-panel address-list">
-                <div className="account-panel-head">
-                  <div>
-                    <span className="account-section-kicker">Saved</span>
-                    <h3>Saved Addresses</h3>
-                    <p>Choose a preferred delivery address and update it anytime.</p>
-                  </div>
+                    <button type="submit" className="primary-btn">
+                      {editingAddressId ? "Update address" : "Save address"}
+                    </button>
+                    {addressMessage && <p className="form-feedback" role="status">{addressMessage}</p>}
+                  </form>
                 </div>
-
-                {account.addresses.length === 0 ? (
-                  <p className="account-empty">No saved addresses yet.</p>
-                ) : (
-                  <div className="address-cards">
-                    {account.addresses.map((address) => (
-                      <article className="address-card" key={address.id}>
-                        <div className="address-card-header">
-                          <span className="address-label">{address.label}</span>
-                          <div className="address-actions">
-                            <button className="link-btn" onClick={() => handleEditAddress(address)}>
-                              Edit
-                            </button>
-                            <button className="link-btn" onClick={() => handleDeleteAddress(address.id)}>
-                              Delete
-                            </button>
-                          </div>
-                        </div>
-                        <p className="address-name">{address.full_name}</p>
-                        <p>{address.line1}</p>
-                        {address.line2 && <p>{address.line2}</p>}
-                        <p>
-                          {address.city}, {address.state} {address.postal_code}
-                        </p>
-                        <p>{address.country}</p>
-                        {address.phone && <p>Phone: {address.phone}</p>}
-                      </article>
-                    ))}
-                  </div>
-                )}
               </div>
             </section>
 
-            <section className="account-panel account-security-panel" id="password">
-              <div className="account-panel-head">
-                <div>
-                  <span className="account-section-kicker">Security</span>
-                  <h3>Reset Password</h3>
-                  <p>Keep your account protected with a strong password you can remember.</p>
-                </div>
+            <section className="account-section account-password" id="password">
+              <div>
+                <h2>Change password</h2>
+                <p>You’ll stay signed in here. Other devices will be signed out.</p>
               </div>
 
               <form className="password-form" onSubmit={handlePasswordSubmit}>
@@ -643,6 +546,7 @@ export default function Account() {
                     <input
                       type="password"
                       name="currentPassword"
+                      autoComplete="current-password"
                       value={passwordForm.currentPassword}
                       onChange={handlePasswordChange}
                       required
@@ -653,6 +557,7 @@ export default function Account() {
                     <input
                       type="password"
                       name="newPassword"
+                      autoComplete="new-password"
                       value={passwordForm.newPassword}
                       onChange={handlePasswordChange}
                       minLength={8}
@@ -667,6 +572,7 @@ export default function Account() {
                   <input
                     type="password"
                     name="confirmPassword"
+                    autoComplete="new-password"
                     value={passwordForm.confirmPassword}
                     onChange={handlePasswordChange}
                     required
@@ -676,8 +582,8 @@ export default function Account() {
                 <button type="submit" className="primary-btn">
                   Update password
                 </button>
-                {passwordMessage && <p className="form-feedback">{passwordMessage}</p>}
-                {passwordError && <p className="form-error">{passwordError}</p>}
+                {passwordMessage && <p className="form-feedback" role="status">{passwordMessage}</p>}
+                {passwordError && <p className="form-error" role="alert">{passwordError}</p>}
               </form>
             </section>
           </div>

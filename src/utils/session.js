@@ -19,8 +19,12 @@ export const getStoredSession = () => {
     return { token: null, user: null };
   }
 
-  return {
-    token,
-    user: parseJwt(token),
-  };
+  const user = parseJwt(token);
+
+  if (!user || (user.exp && user.exp * 1000 <= Date.now())) {
+    localStorage.removeItem("token");
+    return { token: null, user: null };
+  }
+
+  return { token, user };
 };
