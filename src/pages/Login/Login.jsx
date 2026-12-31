@@ -52,7 +52,7 @@ export default function Login() {
       const res = await completeLogin(username, data.message, loginTicket);
       if (res.success) {
         setSessionFromToken(res.accessToken);
-        navigate(res.user?.isAdmin ? "/admin" : "/home");
+        navigate("/home");
       } else {
         setMessage(res.message || "Verification failed.");
         setStep(1);
@@ -70,7 +70,7 @@ export default function Login() {
 
   const handleGoogleSuccess = async (response) => {
     setSessionFromToken(response.accessToken);
-    navigate(response.user?.isAdmin ? "/admin" : "/home");
+    navigate("/home");
   };
 
   return (

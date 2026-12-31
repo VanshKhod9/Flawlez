@@ -261,6 +261,7 @@
 
 .community-cta h3 {
   margin: 0;
+  color: #fff;
   font-size: 1.9rem;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -426,18 +427,13 @@
   }
 
   .community-highlights {
-    display: flex;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
-    overflow-x: auto;
-    margin: 22px -2px 0;
-    padding: 0 2px 4px;
-    scroll-snap-type: x proximity;
+    margin-top: 22px;
   }
 
   .community-highlights div {
-    min-width: 132px;
     padding: 16px 12px;
-    scroll-snap-align: start;
   }
 
   .community-highlights strong {

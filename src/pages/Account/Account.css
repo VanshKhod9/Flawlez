@@ -439,7 +439,14 @@
   }
 
   .account-nav > div {
-    gap: 22px;
+    flex-wrap: wrap;
+    gap: 0 22px;
+    padding: 6px 0;
+  }
+
+  .account-nav a,
+  .account-nav button {
+    min-height: 44px;
   }
 
   .address-form-panel {

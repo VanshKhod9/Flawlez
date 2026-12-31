@@ -78,7 +78,7 @@ export default function Signup() {
       const res = await completeRegister(username, password, widgetPhone, data.message);
       if (res.success) {
         setSessionFromToken(res.accessToken);
-        navigate(res.user?.isAdmin ? "/admin" : "/home");
+        navigate("/home");
       } else {
         setMessage(res.message || "Verification failed.");
         setStep(1);
@@ -96,7 +96,7 @@ export default function Signup() {
 
   const handleGoogleSuccess = async (response) => {
     setSessionFromToken(response.accessToken);
-    navigate(response.user?.isAdmin ? "/admin" : "/home");
+    navigate("/home");
   };
 
   return (

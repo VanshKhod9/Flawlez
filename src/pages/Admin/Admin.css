@@ -134,6 +134,7 @@
 .admin-product-list,
 .table-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -176,6 +177,8 @@
 .admin-product-main div,
 .table-main {
   display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
   gap: 4px;
 }
 
@@ -367,12 +370,9 @@
 
 @media (max-width: 920px) {
   .admin-hero,
-  .admin-layout {
-    grid-template-columns: 1fr;
-  }
-
+  .admin-layout,
   .admin-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .table-row-card {
@@ -382,6 +382,7 @@
 
   .table-meta {
     width: 100%;
+    min-width: 0;
   }
 }
 
